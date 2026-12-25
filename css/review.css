@@ -1,0 +1,418 @@
+/* The review (js/ui-review.js): a layer over the whole room with one card, or one chapter to tell back, at a time.
+   It is painted with the tokens only, so it follows the wall, the night and the colour of the book as the panel does. */
+
+/* ------------------------------------------------------------------ the layer */
+#review {
+  position: fixed;
+  inset: 0;
+  z-index: 35; /* over the panel (30); under the toast (40) and the veil for dropped files (50) */
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--fg);
+  animation: dawn 0.22s ease-out;
+}
+.rv-head {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: calc(var(--t) + 9px) calc(var(--r) + 12px) 0 calc(var(--l) + 22px);
+}
+#rv-left {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#rv-name {
+  margin: 0;
+  max-width: min(56vw, 520px);
+  font-size: 15px;
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rv-tools {
+  justify-self: end;
+  display: flex;
+  gap: 4px;
+}
+#rv-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: clamp(10px, 5vh, 48px) calc(var(--r) + 20px) 26px calc(var(--l) + 20px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline: none; /* (it holds the focus so that the arrow keys scroll it; a ring round the whole layer would say nothing) */
+}
+#rv-body > * {
+  flex: none;
+}
+#rv-foot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px calc(var(--r) + 20px) calc(var(--b) + 22px) calc(var(--l) + 20px);
+}
+#rv-foot:empty {
+  display: none;
+}
+#rv-foot > .btn {
+  min-width: min(260px, 100%);
+  height: 50px;
+}
+#rv-foot .quiet {
+  margin: 0;
+}
+/* the toast keeps clear of the foot, as it keeps clear of the bar while reading */
+body[data-review][data-mode] #toast {
+  bottom: calc(var(--b) + 126px);
+}
+
+/* ------------------------------------------------------------------ a card, a chapter */
+.rv-face {
+  width: min(680px, 100%);
+  padding: 24px 34px 32px;
+  border-radius: 26px;
+  background: var(--panel);
+  box-shadow: var(--lift);
+}
+.rv-where {
+  margin: 0 0 16px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rv-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+.rv-back {
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--fill2);
+}
+.rv-text {
+  align-self: stretch;
+  margin: 0;
+  font: 400 24px/1.32 var(--serif);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.rv-text.long {
+  font-size: 19px;
+  line-height: 1.42;
+}
+/* A picture of a page: never larger than its own pixels (ui-review.js gives it its density), never wider than the
+   column, and cut down to the window's height until it is clicked. */
+.rv-pic {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 60vh;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--fill2);
+  cursor: zoom-in;
+}
+.rv-side:has(> .rv-pic.big) {
+  overflow-x: auto; /* (one wider than the card is moved sideways) */
+}
+.rv-pic.big {
+  align-self: flex-start;
+  margin: 0 auto;
+  max-width: none;
+  max-height: none;
+  cursor: zoom-out;
+}
+/* with "dark pages" a page is light on dark, each colour staying the colour it was: so is its picture */
+#review[data-dark] .rv-pic {
+  filter: invert(1) hue-rotate(180deg);
+}
+.rv-gone {
+  align-self: stretch;
+  margin: 0;
+}
+.rv-title {
+  margin: 0;
+  font: 400 28px/1.16 var(--serif);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.rv-when {
+  margin: 8px 0 20px;
+}
+
+/* what has just come up, for who cannot see it (ui-review.js: reviewTell) */
+#rv-say {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* ------------------------------------------------------------------ the fields */
+#review textarea {
+  display: block;
+  align-self: stretch;
+  width: 100%;
+  min-height: 5.6em;
+  max-height: 46vh;
+  field-sizing: content;
+  margin: 0;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--fill);
+  color: inherit;
+  font: 400 17px/1.45 var(--ui);
+  resize: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#review textarea:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 1.5px var(--fill2);
+}
+#review textarea::placeholder {
+  color: var(--text2);
+}
+#review .rv-edit textarea {
+  font: 400 19px/1.4 var(--serif);
+}
+.rv-edit .rv-side + .rv-side {
+  margin-top: 14px;
+}
+#rv-told {
+  min-height: 9em;
+}
+
+/* ------------------------------------------------------------------ what the part held */
+#rv-cues {
+  margin-top: 22px;
+  border-top: 1px solid var(--fill2);
+  user-select: text;
+  -webkit-user-select: text;
+}
+#rv-cues h4 {
+  margin: 20px 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text2);
+}
+#rv-cues ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#rv-cues li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 5px 0;
+}
+#rv-cues .w {
+  flex: 1;
+  min-width: 0;
+  font: 400 17px/1.4 var(--serif);
+  overflow-wrap: anywhere;
+}
+#rv-cues .n {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  color: var(--text2);
+  font-variant-numeric: tabular-nums;
+}
+.rv-heads li {
+  padding: 3px 0;
+}
+.rv-heads .d1 {
+  padding-left: 18px;
+}
+.rv-heads .d2 {
+  padding-left: 36px;
+}
+.rv-heads .d3 {
+  padding-left: 54px;
+}
+.rv-heads :is(.d2, .d3) .w {
+  font-size: 16px;
+}
+.rv-notes .w {
+  font-family: var(--ui);
+  font-size: 16px;
+  white-space: pre-line;
+}
+.rv-notes small {
+  display: block;
+  margin-top: 3px;
+  font: 400 14px/1.35 var(--serif);
+  color: var(--text2);
+  white-space: normal;
+}
+#rv-cues > .quiet {
+  margin: 6px 0 0;
+}
+#rv-cues > .quiet:only-child {
+  margin-top: 20px;
+}
+
+/* ------------------------------------------------------------------ what is done next */
+.rv-grades {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  width: min(680px, 100%);
+}
+.rv-grades.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.rv-grades .btn {
+  height: 58px;
+  padding: 0 6px;
+  flex-direction: column;
+  gap: 2px;
+}
+.rv-grades b {
+  font-weight: 600;
+}
+.rv-grades small {
+  font-size: 13px;
+  color: var(--text2);
+  font-variant-numeric: tabular-nums;
+}
+.rv-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 18px;
+}
+.rv-next .btn {
+  min-width: 150px;
+  height: 50px;
+}
+.rv-said {
+  margin: 0;
+}
+/* the rest of what can be done with the one showing: small and quiet, under it */
+.rv-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 4px;
+  width: min(680px, 100%);
+}
+.rv-more .confirm {
+  gap: 4px;
+}
+.rv-more .btn {
+  flex: none;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.rv-more .btn:not(.red) {
+  background: none;
+  color: var(--text2);
+}
+.rv-more .btn:not(.red):active {
+  background: var(--fill2);
+}
+@media (hover: hover) {
+  .rv-more .btn:not(.red):hover {
+    background: var(--fill);
+  }
+}
+
+/* ------------------------------------------------------------------ the end of a sitting */
+.rv-end {
+  margin: auto 0;
+  padding-bottom: 6vh;
+  text-align: center;
+}
+.rv-line {
+  margin: 0 0 8px;
+  font: 400 24px/1.3 var(--serif);
+  text-wrap: balance;
+}
+.rv-end .quiet {
+  margin: 0;
+}
+
+/* ------------------------------------------------------------------ small windows, and still ones */
+@media (max-width: 640px) {
+  .rv-head {
+    padding-left: calc(var(--l) + 16px);
+  }
+  #rv-body {
+    padding-left: calc(var(--l) + 10px);
+    padding-right: calc(var(--r) + 10px);
+  }
+  #rv-foot {
+    padding: 10px calc(var(--r) + 10px) calc(var(--b) + 14px) calc(var(--l) + 10px);
+  }
+  .rv-face {
+    padding: 18px 20px 24px;
+    border-radius: 22px;
+  }
+  .rv-text {
+    font-size: 21px;
+  }
+  .rv-text.long {
+    font-size: 18px;
+  }
+  .rv-title {
+    font-size: 24px;
+  }
+  .rv-grades {
+    gap: 6px;
+  }
+  .rv-grades .btn {
+    font-size: 15px;
+  }
+}
+@media (max-height: 560px) {
+  #rv-body {
+    padding-top: 8px;
+  }
+  #rv-foot {
+    padding-top: 8px;
+    padding-bottom: calc(var(--b) + 12px);
+  }
+  .rv-pic {
+    max-height: 50vh;
+  }
+  .rv-grades .btn {
+    height: 50px;
+  }
+  #rv-told {
+    min-height: 5.6em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #review {
+    animation: none;
+  }
+}

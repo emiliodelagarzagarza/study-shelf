@@ -7,6 +7,8 @@
 // words), q (the words of the book it was stuck to, if any), at (when it was last written on) }].
 import { clamp } from './anim.js';
 import * as store from './store.js';
+import { askMark } from './study/handoff.js'; // (study) the mark a question wears
+import * as prefs from './prefs.js'; // study
 
 export const NOTE_SIZE = 0.068; // of the page's width
 export const NOTE_COLORS = [
@@ -46,6 +48,12 @@ export function drawNote(ctx, note, W, H) {
   ctx.lineTo(h - fold, h);
   ctx.closePath();
   ctx.fill();
+  // (study) a question wears its mark in place of the lines
+  if (note.ask && !note.answered) {
+    askMark(ctx, s, css(rgb, 0.28, 0.96));
+    ctx.restore();
+    return;
+  }
   if (note.t) {
     ctx.fillStyle = css(rgb, 0.28, 0.96);
     [0.62, 0.7, 0.36].forEach((w, i) => ctx.fillRect(-0.35 * s, (-0.27 + 0.2 * i) * s, w * s, Math.max(1.5, 0.05 * s)));
@@ -94,7 +102,7 @@ export class Notes {
     if (!this.meta) return;
     store.putBook(this.meta).catch((e) => {
       console.warn('save notes', e);
-      this.app.ui.toast('No room left: your last note could not be saved', 6000);
+      this.app.ui.toast(`Your last note could not be saved yet. ${store.NOT_YET}`, 8000);
     });
   }
 
@@ -111,10 +119,7 @@ export class Notes {
   }
 
   addNote(page, u, v, q = '') {
-    let c = null;
-    try {
-      c = localStorage.getItem(LAST);
-    } catch {}
+    const c = prefs.get(LAST);
     [u, v] = this.inPage(u, v);
     const note = { id: `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, page, u, v, c: noteColor(c).id, t: '', at: Date.now() };
     if (q) note.q = q;
@@ -131,9 +136,7 @@ export class Notes {
 
   colorNote(note, c) {
     note.c = noteColor(c).id;
-    try {
-      localStorage.setItem(LAST, note.c);
-    } catch {}
+    prefs.set(LAST, note.c);
     this.showNotes();
     if (note.t) this.saveNotes();
   }
@@ -141,14 +144,17 @@ export class Notes {
   // =============================================================== sticking one on
   /** The next touch on a page puts a note there (again: it doesn't). */
   startNote(on = !this.placing) {
-    if (on && (this.phase !== 'reading' || !this.ink)) return;
+    if (on && (this.phase !== 'reading' || !this.ink || this.held)) return;
     if (!on && !this.placing) return;
+    if (on) this.startSnip(false); // study: placing a note ends the snip mode (study/snip.js)
     if (on && this.tool) this.setTool(this.tool);
     if (on) this.dropPicked();
     this.placing = on;
     this.app.ui.syncPlacing(on);
     this.app.canvas.style.cursor = on ? 'copy' : 'default';
-    if (on) this.app.ui.toast('Tap the page where the note goes', 2600);
+    // (study: started from its button by key, Return is the page's now and not the button's once more)
+    if (on && document.activeElement && document.activeElement.id === 'rb-note') document.activeElement.blur();
+    if (on) this.app.ui.toast('Tap the page where the note goes, or press Return', 2600);
     else this.app.ui.hideToast();
   }
 

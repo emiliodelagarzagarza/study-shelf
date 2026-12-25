@@ -17,6 +17,7 @@ const LOOK = {
   over: 1.3, // how much finer the letters are drawn than the screen shows them
 };
 const KEEP = 8; // titles kept ready either way
+const BESIDE = 214; // px: the buttons at either side of the bar over the shelf (study)
 const PER_FRAME = 2;
 
 const VERT = /* glsl */ `
@@ -136,24 +137,29 @@ export class Titles {
     const bar = 16 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--t')) || 0);
     const em = Math.round(clamp(Math.min(W * 0.1, (top - bar) * 0.6), 34, 132));
     this.shared.view.value.set(W / 2, H / 2);
-    this.shared.line.value = Math.round(top - 18 - em * 0.24 - Math.max(0, top - 190) * 0.12);
+    const line = Math.round(top - 18 - em * 0.24 - Math.max(0, top - 190) * 0.12);
+    this.shared.line.value = line;
+    // (study: in a low window the letters stood up into the buttons at either side: how large they can be and stay below them)
+    this.under = (line - bar - 36) / (0.75 * em);
     const z = SHELF_Z - 4;
     this.shared.room.value.set(this.app.cameraBase.x, this.app.cameraBase.y, z, this.app.worldPerPx(z));
-    if (em !== this.em) {
-      this.em = em;
-      for (const t of this.list) this.drop(t);
-      this.measure();
-    }
+    if (em !== this.em) for (const t of this.list) this.drop(t);
+    this.em = em;
+    this.measure();
     this.p = -1;
   }
 
   measure() {
     if (!this.em) return;
-    const { em } = this;
+    const { em, under } = this;
     const most = this.app.width * 0.92; // (so that its neighbours still show)
+    const between = this.app.width - 2 * BESIDE;
     for (const t of this.list) {
-      if (t.w && t.em === em) continue;
+      if (t.w && t.em === em && t.most === most && t.under === under) continue;
+      const was = `${t.set}|${t.front}`;
       t.em = em;
+      t.most = most;
+      t.under = under;
       let text = t.text;
       const wide = (style, s) => {
         pen.font = `${style} 400 100px ${FACES}`;
@@ -162,9 +168,11 @@ export class Titles {
       while (text.length > 12 && wide('normal', text) * 0.5 > most) text = text.slice(0, Math.floor(text.length * 0.92)).replace(/[\s,;:.–—-]+$/, '') + '…';
       t.set = text;
       t.w = [wide('normal', text), wide('italic', text)];
-      t.at = null; // where each letter begins: measured when it is drawn
-      t.front = Math.min(1, most / t.w[0]);
+      t.front = Math.min(1, most / t.w[0], Math.max(0.3, under, between / t.w[0]));
       t.side = Math.min(this.look.side, t.front * 0.94);
+      if (was === `${t.set}|${t.front}`) continue;
+      this.drop(t); // (its picture was drawn for another size)
+      t.at = null; // where each letter begins: measured when it is drawn
     }
   }
 

@@ -1,7 +1,7 @@
 // Adding books, and how they stand: grouped, in which order, on which of your own shelves.
 import { ICON, nameIt } from './icons.js';
 import { GROUPS, ORDERS } from './arrange.js';
-import { $, choose, esc, typing } from './ui-common.js';
+import { $, anew, choose, esc, typing } from './ui-common.js';
 
 export class ShelfUI {
   initShelf() {
@@ -72,6 +72,7 @@ export class ShelfUI {
         if (!name) return f.focus();
         app.createShelf(name);
         this.syncArrangePop();
+        $('ap-new-shelf').focus({ preventScroll: true }); // (study: it is written anew, and the next name goes into it)
       };
       typing($('ap-new-shelf'), add);
       box.querySelector('[data-add]').addEventListener('click', add);
@@ -81,7 +82,7 @@ export class ShelfUI {
         const { shelf, up, down } = b.dataset;
         if (up || down) {
           app.moveShelf(up || down, up ? -1 : 1);
-          this.syncArrangePop();
+          anew(box, () => this.syncArrangePop());
           return;
         }
         const s = app.shelves.find((x) => x.id === shelf);

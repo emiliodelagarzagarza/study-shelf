@@ -12,6 +12,7 @@ import { COMMON } from './bookmats.js';
 import { RUB_GLSL, scuffs, SCUFF_CM, YEARS_GLSL } from './years.js';
 import { roomUniforms, ROOM_GLSL } from './room.js';
 import { roomLight, ROOM_LIGHT_GLSL, OPEN } from './roomlight.js';
+import * as prefs from './prefs.js'; // study
 
 export const BINDINGS = {
   // tile, height: as bindings.py printed them (cm); relief, how much of its slope shows; tone, of its own colour;
@@ -23,19 +24,11 @@ export const bindingKind = (look) => (look && BINDINGS[look.material] ? look.mat
 
 /** What new books are bound in (the last "use for all books" choice). */
 export function defaultBinding() {
-  try {
-    const k = localStorage.getItem('folio.binding');
-    return BINDINGS[k] ? k : 'cloth';
-  } catch {
-    return 'cloth';
-  }
+  const k = prefs.get('folio.binding');
+  return BINDINGS[k] ? k : 'cloth';
 }
 export function setDefaultBinding(kind) {
-  try {
-    localStorage.setItem('folio.binding', kind);
-  } catch {
-    /* not remembered */
-  }
+  prefs.set('folio.binding', kind);
 }
 
 // ------------------------------------------------------------------ the surfaces

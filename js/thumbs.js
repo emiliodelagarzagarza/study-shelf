@@ -14,7 +14,7 @@ export class Thumbs {
       this.dropThumbs();
       this.thumbVisit = visit;
       this.thumbs = new Map();
-      this.thumbsKept = getThumbs(meta.id).then((all) => {
+      this.thumbsKept = getThumbs(meta.id, this.madeOf).then((all) => {
         if (this.visit === visit) for (const [n, b] of all) if (!this.thumbs.has(n)) this.thumbs.set(n, URL.createObjectURL(b));
       });
     }
@@ -28,7 +28,7 @@ export class Thumbs {
 
   /** A page has been drawn for reading: keep a small picture of it, if there's none. */
   async keepThumb(n, canvas) {
-    const { visit, meta } = this;
+    const { visit, meta, madeOf } = this;
     if (this.thumbVisit === visit && this.thumbs.has(n)) return;
     const small = document.createElement('canvas');
     small.height = HIGH;
@@ -41,7 +41,7 @@ export class Thumbs {
     const blob = await canvasToBlob(small, 'image/jpeg', 0.8);
     if (!blob || this.visit !== visit || all.has(n)) return;
     all.set(n, URL.createObjectURL(blob));
-    putThumb(meta.id, n, blob);
+    putThumb(meta.id, n, blob, madeOf);
   }
 
   /** The address of page n's small picture, made now if need be; null when it isn't wanted any more. */

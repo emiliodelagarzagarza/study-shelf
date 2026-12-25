@@ -13,6 +13,7 @@
 // block and its edges, the thickness of a leaf, and how a leaf of it moves when it turns.
 
 import * as THREE from 'three';
+import * as prefs from './prefs.js'; // study
 
 // The paper Folio has always had: these are its exact values, and Book wove's defaults reproduce them.
 const BASE = { tint: '#e9e8e4', block: '#edece7', strongThrough: 0.24, transmit: 0.34, roughness: 0.86, caliper: 164 };
@@ -29,7 +30,7 @@ const RELIEF = 0.533;
  * the Sheen slider; lignin: how fast it tones with age.
  */
 export const PAPER_TYPES = {
-  wove: { label: 'Book wove', note: 'Uncoated book paper, cream, with fine fibre streaks along the grain: the paper Folio has always had.', gsm: 100, range: [70, 130], bulk: 1.64, opacity: 0.95, E: 1, m: 1, tint: '#e9e8e4', shade: 0.5, surface: 0.7233, tooth: 0.3, cockle: 0.04, roughness: 0.86, sheen: 0.1446, ink: [0.013, 0.5, 0.004, 0.021, 0.14, 0.6, 0.2], lignin: 0.45 },
+  wove: { label: 'Book wove', note: 'Uncoated book paper, cream, with fine fibre streaks along the grain: the paper every book has at first.', gsm: 100, range: [70, 130], bulk: 1.64, opacity: 0.95, E: 1, m: 1, tint: '#e9e8e4', shade: 0.5, surface: 0.7233, tooth: 0.3, cockle: 0.04, roughness: 0.86, sheen: 0.1446, ink: [0.013, 0.5, 0.004, 0.021, 0.14, 0.6, 0.2], lignin: 0.45 },
   bright: { label: 'Bright', note: 'Calendered offset paper of short hardwood fibres and filler: bright, smooth and even.', gsm: 90, range: [70, 120], bulk: 1.2, opacity: 0.96, E: 1.1, m: 1.125, tint: '#eff2f6', shade: 0.12, surface: 0.5876, tooth: 0.152, cockle: 0.035, roughness: 0.84, sheen: 0.1687, ink: [0.012, 0.5, 0.0025, 0.022, 0.06, 0.45, 0.35], lignin: 0.3 },
   antique: { label: 'Antique', note: 'Uncalendered and high-bulk, with longer fibres and a felt’s hills and valleys: toothy and natural, a thick book light in the hand.', gsm: 70, range: [50, 100], bulk: 2.23, opacity: 0.92, E: 0.8, m: 0.75, tint: '#ede4d3', shade: 0.7, surface: 0.7975, tooth: 0.435, cockle: 0.045, roughness: 0.89, sheen: 0.1084, ink: [0.018, 0.65, 0.006, 0.032, 0.35, 0.9, 0.12], lignin: 0.55 },
   laid: { label: 'Laid', note: 'Mould-made cotton rag: long fibres lying every which way, cloudy formation, laid and chain lines (clearest in light through a lifted page) and a deckled fore-edge.', gsm: 90, range: [70, 120], bulk: 1.5, opacity: 0.955, E: 1.2, m: 1.125, tint: '#f1e7d3', shade: 0.75, surface: 0.7852, tooth: 0.409, cockle: 0.05, roughness: 0.88, sheen: 0.1205, ink: [0.016, 0.65, 0.0055, 0.03, 0.3, 0.8, 0.12], lignin: 0.15, laid: 1, deckle: 1 },
@@ -149,7 +150,7 @@ const STRONG_KEY = 'folio.throughStrong';
 /** The library's paper: { type, gsm?, surface?, shade?, age?, wear? } (missing values: the type's defaults). */
 export function loadLibraryPaper() {
   try {
-    const v = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
+    const v = JSON.parse(prefs.get(LS_KEY) || 'null');
     if (v && PAPER_TYPES[v.type]) return v;
   } catch {
     /* default */
@@ -157,25 +158,13 @@ export function loadLibraryPaper() {
   return { type: 'wove' };
 }
 export function saveLibraryPaper(p) {
-  try {
-    localStorage.setItem(LS_KEY, JSON.stringify(p));
-  } catch {
-    /* not remembered */
-  }
+  prefs.set(LS_KEY, JSON.stringify(p));
 }
 function loadSwitch(key) {
-  try {
-    return localStorage.getItem(key) === '1';
-  } catch {
-    return false;
-  }
+  return prefs.get(key) === '1';
 }
 function saveSwitch(key, on) {
-  try {
-    localStorage.setItem(key, on ? '1' : '0');
-  } catch {
-    /* not remembered */
-  }
+  prefs.set(key, on ? '1' : '0');
 }
 /** "Books wear as you read them" (finger soil on the leaves you turned, a little more wear the more you read). */
 export const loadLivingWear = () => loadSwitch(WEAR_KEY);

@@ -53,7 +53,7 @@ export class View {
   measureView() {
     const { app, d } = this;
     const W = app.width - 2 * ROOM.side;
-    const H = app.height - ROOM.top - ROOM.bottom;
+    const H = app.height - app.overTop - ROOM.top - ROOM.bottom; // (study: overTop, the Mac app's title bar, which lies over the page)
     let z = 1;
     let up = 0;
     if (app.height > 1.05 * app.width)
@@ -82,7 +82,7 @@ export class View {
     else {
       const z = this.alone;
       const p = this.pageAt(this.side, z);
-      this.rest = { z, x: p.x, y: p.y + ((this.flagRoom + ROOM.top - ROOM.bottom) / 2) * this.worldPerPx(z) };
+      this.rest = { z, x: p.x, y: p.y + ((this.flagRoom + this.app.overTop + ROOM.top - ROOM.bottom) / 2) * this.worldPerPx(z) };
     }
     return this.rest;
   }
@@ -260,7 +260,7 @@ export class View {
     const z = this.zoomTarget;
     const p = this.pageAt(side, z);
     const u = this.worldPerPx(z);
-    const { width: W, height: H } = this.app;
+    const { width: W, height: H, overTop } = this.app;
     let { x, y } = p;
     if (p.w > W) {
       // (from the text's own left edge, where that is known)
@@ -269,7 +269,7 @@ export class View {
       const from = t && t.lines.length ? clamp(Math.min(...t.lines.map((l) => l.x0)) - 0.02, 0, 0.25) : 0.05;
       x += (Math.min(from * p.w, p.w - W) - (p.w - W) / 2) * u;
     }
-    if (p.h > H) y += (dir < 0 ? -1 : 1) * ((p.h - H) / 2) * u;
+    if (p.h > H) y += (dir < 0 ? (H - p.h) / 2 : (p.h - H) / 2 + overTop) * u;
     this.panTarget.set(x, y);
     this.clampPan();
     this.panSoft = SOFT.slide;

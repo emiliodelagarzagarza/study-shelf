@@ -4,8 +4,9 @@ import { DIM, LIGHTS } from './lighting.js';
 import { PLANK_STYLES } from './shelfdeco.js';
 import { WALLS } from './palette.js';
 import { themePalette } from './textures.js';
-import { $, choose, fill, slider } from './ui-common.js';
+import { $, anew, choose, fill, slider } from './ui-common.js';
 import { BOARD_TILES, LIGHT_TILES, tile } from './ui-pictures.js';
+import * as prefs from './prefs.js'; // study
 
 const CANDLE_KEY = 'folio.candle.min';
 const MINUTES = [10, 15, 25, 45];
@@ -60,7 +61,7 @@ export class RoomUI {
       }
       if (b.dataset.more) L().addCandleTime(5);
       if (b.dataset.clock) L().set(id, 'clock', !L().settings(id).clock);
-      this.lightRows(true);
+      anew($('lp-more'), () => this.lightRows(true));
     });
 
     $('lp-day').addEventListener('input', (e) => {
@@ -91,20 +92,11 @@ export class RoomUI {
   }
 
   get minutes() {
-    let m = 25;
-    try {
-      m = parseInt(localStorage.getItem(CANDLE_KEY), 10);
-    } catch {
-      /* not remembered */
-    }
+    const m = parseInt(prefs.get(CANDLE_KEY), 10);
     return MINUTES.includes(m) ? m : 25;
   }
   set minutes(m) {
-    try {
-      localStorage.setItem(CANDLE_KEY, String(m));
-    } catch {
-      /* not remembered */
-    }
+    prefs.set(CANDLE_KEY, m);
   }
 
   toggleLightPop(force) {

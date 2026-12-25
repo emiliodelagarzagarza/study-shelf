@@ -2,8 +2,9 @@
 import { ICON } from './icons.js';
 import { clamp } from './anim.js';
 import { inkSettings, PEN_COLORS, MARKER_COLORS, PENCIL_COLORS, PENCIL_GRADES, RANGES, TOOL_KIND, makeStroke, drawStroke, pointFactors } from './ink.js';
-import { $, choose, fill, slider } from './ui-common.js';
+import { $, anew, choose, fill, slider } from './ui-common.js';
 import { drawTool } from './ui-pictures.js';
+import * as prefs from './prefs.js'; // study
 
 const NAMES = { pen: 'Pen', pencil: 'Pencil', marker: 'Highlighter', eraser: 'Eraser' };
 const HOLD = 420; // ms: this long on a tool opens its settings
@@ -56,13 +57,13 @@ export class InkUI {
       const { color, grade, tip, reset, lines } = b.dataset;
       if (lines) {
         inkSettings.set(this.inkTool, 'lines', inkSettings.get(this.inkTool).lines === false);
-        this.buildInkPop();
+        anew(pop, () => this.buildInkPop());
       }
       if (color) inkSettings.set(this.inkTool, 'color', color);
       if (grade) inkSettings.set('pencil', 'grade', grade);
       if (tip) inkSettings.set(this.inkTool, 'tip', tip);
       if (reset) inkSettings.reset(this.inkTool);
-      if (color || grade || tip || reset) this.buildInkPop();
+      if (color || grade || tip || reset) anew(pop, () => this.buildInkPop());
     });
     pop.addEventListener('keydown', (e) => e.key !== 'Escape' && e.stopPropagation());
     inkSettings.onChange(() => this.inkTools());
@@ -131,12 +132,8 @@ export class InkUI {
 
   /** Once: the tool bobs, to say there is more to it. */
   settingsHint() {
-    try {
-      if (localStorage.getItem('folio.hint.ink')) return;
-      localStorage.setItem('folio.hint.ink', '1');
-    } catch {
-      return;
-    }
+    if (prefs.get('folio.hint.ink')) return;
+    prefs.set('folio.hint.ink', '1');
     const b = this.tools.find((x) => x.dataset.tool === this.app.reader.tool);
     if (!b) return;
     b.classList.add('pulse');

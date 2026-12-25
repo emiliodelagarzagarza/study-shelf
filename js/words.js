@@ -98,13 +98,14 @@ export class Words {
     this.nums = new Numbers(this.meta);
     this.search = null; // { q, hits, at }
     this.picked = null; // { page, t, a, b }
+    this.lastWord = null; // study: the word last picked up by key (study/bykey.js)
     this.follow = null;
     this.text.onRead(() => this.textRead());
   }
 
   /** The PDF is there: its words are read in the background. */
   readText(doc) {
-    this.text.start(doc);
+    this.text.start(doc, this.madeOf);
   }
 
   /** More of it has been read. */
@@ -118,7 +119,7 @@ export class Words {
   async readNumbers() {
     const { visit, meta, text } = this;
     const labels = await pdfNames(this.doc);
-    if (this.visit !== visit) return;
+    if (this.visit !== visit || this.outdated) return;
     const runs = labels ? null : printedNumbers(text.pages);
     meta.nums = { v: NUMS, ...(labels ? { labels } : runs && runs.length ? { runs } : {}) };
     store.putBook(meta).catch(() => {});
@@ -134,7 +135,7 @@ export class Words {
   /** `v` is printed on page n (null: forget what was said about it): the pages after it count on from there. */
   numberPage(n, v) {
     this.nums.set(n, v);
-    store.putBook(this.meta).catch(() => {});
+    this.app.keep(this.meta);
     this.syncFlags();
     this.updateBar();
   }
@@ -213,7 +214,7 @@ export class Words {
     if (!f || !f.hits.length || !this.canTurn()) return;
     f.at = ((i % f.hits.length) + f.hits.length) % f.hits.length;
     const { n } = f.hits[f.at];
-    for (const x of [n, this.sideWith(n) ? n - 1 : n + 1]) this.text.words(x, () => this.markFinds()); // (before the pages' pictures are asked for: those take longer)
+    for (const x of [n, this.sideWith(n) ? n - 1 : n + 1]) this.text.words(x, () => this.markSoon()); // (before the pages' pictures are asked for: those take longer)
     this.goToPage(n);
     this.markFinds();
     this.app.ui.syncFinder();
@@ -246,6 +247,15 @@ export class Words {
     for (let n = l - 1; n <= l + 2; n++) this.text.words(n);
   }
 
+  /** The words of a page have come: the finds are marked anew, once for all the pages that came together. (Marked at once,
+   *  each page asking again for all that were still to come, a common word took millions of rounds and the app stood still.) */
+  markSoon() {
+    this.markT ??= setTimeout(() => {
+      this.markT = null;
+      if (this.search) this.markFinds();
+    }, 0);
+  }
+
   /** The finds on the pages about, on their paper. */
   markFinds() {
     if (!this.ink) return;
@@ -255,9 +265,11 @@ export class Words {
       const s = this.fan ? this.fan.s1 : this.s;
       const lo = 2 * s + this.d.from - 4;
       const hi = lo + 7;
+      const words = new Map(); // (each page is asked for its words once, however many finds stand on it)
       f.hits.forEach((h, i) => {
         if (h.n < lo || h.n > hi) return;
-        const t = this.text.words(h.n, () => this.markFinds());
+        if (!words.has(h.n)) words.set(h.n, this.text.words(h.n, () => this.markSoon()));
+        const t = words.get(h.n);
         if (!t) return;
         if (!out.has(h.n)) out.set(h.n, []);
         for (const b of boxes(t, h.a, h.b)) out.get(h.n).push({ x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, on: i === f.at });

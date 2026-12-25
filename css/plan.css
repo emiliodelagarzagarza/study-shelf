@@ -1,0 +1,236 @@
+/* The Chapters list (js/ui-plan.js): a book's parts, each with a tick, its pages, how long you read in it, how much of
+   it has lain open and by when you mean to have read it. It stands in an open book's panel and in a closed book's
+   details. Everything here is the list's own (.pl…, #pl-…), but for one rule at the foot about the panel's tabs. */
+
+/* ------------------------------------------------------------------ the head: what it comes to, how deep, the dates */
+.pl-sum {
+  margin: 6px 0 0;
+  font-variant-numeric: tabular-nums;
+  text-wrap: balance;
+}
+#pl-time,
+#pl-none,
+#pl-wait {
+  margin: 3px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+#pl-none,
+#pl-wait {
+  margin-top: 6px;
+}
+#pl-deep {
+  margin-top: 14px;
+}
+#pl-deep button {
+  font-size: 15px;
+}
+.pl details {
+  margin-top: 6px;
+}
+.pl details[open] {
+  padding-bottom: 10px;
+}
+.pl details .btn {
+  width: 100%;
+}
+.pl details > .btn,
+.pl details > .confirm {
+  margin-top: 10px;
+}
+.pl details > .card {
+  margin-top: 2px;
+}
+.pl details > p {
+  margin: 10px 2px 0;
+}
+
+/* a day: the system's own field, or (DATE_FIELD false in js/ui-plan.js) a plain one */
+.pl-date {
+  flex: none;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--fill);
+  color: var(--fg);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  -webkit-appearance: none;
+  appearance: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.pl-date:not([type='date']) {
+  width: 132px;
+}
+/* (WebKit writes today's date into a date field that is empty: it is grey, so that it is not taken for one that is set) */
+.pl-date.empty:not(:focus) {
+  color: var(--text2);
+  opacity: 0.6;
+}
+.pl-date:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 1.5px var(--fill2);
+}
+
+/* ------------------------------------------------------------------ the rows */
+.rows.pl-list {
+  margin-top: 10px;
+}
+.pl-row {
+  border-radius: 12px;
+}
+/* (.rows .here makes it the row you are in: of its words only the title is set heavier) */
+.pl-list .here {
+  font-weight: inherit;
+}
+.pl-line {
+  display: flex;
+  align-items: center;
+}
+/* what stands under a chapter stands in from it, tick and all */
+.pl-row[data-d='1'] .pl-line {
+  padding-left: 18px;
+}
+.pl-row[data-d='2'] .pl-line {
+  padding-left: 34px;
+}
+.pl-row[data-d='3'] .pl-line {
+  padding-left: 48px;
+}
+
+/* the tick: a box of its own beside the row's button (a box inside a button could not be ticked) */
+.pl-list .pl-tick {
+  position: relative;
+  flex: none;
+  width: auto;
+  padding: 10px 4px 10px 10px;
+  cursor: pointer;
+}
+.pl-list .tick {
+  display: grid;
+}
+.pl-list [type='checkbox'] {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.pl-list :focus-visible ~ .tick {
+  outline: 2.5px solid var(--fg);
+  outline-offset: 2px;
+}
+
+/* the way there: the title, under it the pages, the time and the day, and the thin line */
+.pl-list .pl-go {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  padding: 6px;
+}
+.pl-go .w {
+  display: block;
+  flex: 1;
+  min-width: 0;
+}
+.pl-go b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+.pl-row.here .pl-go b {
+  font-weight: 600;
+}
+.pl-row.pl-done .pl-go b {
+  font-weight: 400;
+  color: var(--text2);
+}
+.pl-go small {
+  display: block;
+  margin-top: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  color: var(--text2);
+  font-variant-numeric: tabular-nums;
+}
+.pl-go small span:not(:empty) ~ span:not(:empty)::before {
+  content: ' · ';
+  color: var(--text2);
+}
+.pl-go small .pl-late {
+  color: var(--flag);
+}
+.pl-list .meter {
+  display: block;
+  height: 3px;
+  margin-top: 5px;
+}
+
+/* "more", and what it opens under the row */
+.pl-list .ib {
+  flex: none;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 20px;
+  justify-content: center;
+  color: var(--text2);
+}
+.pl-list .ib svg {
+  width: 20px;
+  height: 20px;
+}
+.pl-strip {
+  padding: 0 10px 12px 44px;
+}
+.pl-set {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.pl-strip p {
+  margin: 0 0 6px;
+}
+.pl-strip .btn {
+  width: 100%;
+  height: 44px;
+  min-height: 0;
+  padding: 0 18px;
+  border-radius: 14px;
+  gap: 8px;
+  justify-content: center;
+}
+.pl-strip > .btn,
+.pl-strip > .confirm {
+  margin-top: 8px;
+}
+/* (.rows button:hover and :active would take the red from "Remove it") */
+.pl-strip .btn.red:hover,
+.pl-strip .btn.red:active {
+  background: var(--flag);
+}
+
+/* ------------------------------------------------------------------ a part of your own */
+.pl-range {
+  display: flex;
+}
+.pl-range input {
+  min-width: 0;
+}
+.pl-range input + input {
+  box-shadow: -0.5px 0 0 var(--fill2);
+}
+
+/* ------------------------------------------------------------------ the panel's tabs */
+/* With Chapters (and Cards) an open book's panel has seven: in a window under 400 px they may be narrower than 46 px. */
+@media (max-width: 400px) {
+  #f-rest > .seg button {
+    min-width: 0;
+  }
+}

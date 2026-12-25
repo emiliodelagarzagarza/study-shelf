@@ -3,18 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Folio</title>
+<!-- study: nothing runs here but Folio's own files, whatever a book has written into its title or the names of its pages.
+     (sha256: the import map below, letter for letter. tests/study/page.test.mjs says what it has to be) -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; frame-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-hj9YLHtXa6XlhEuI0Piw3nIiX7fW9qt8Edtric8vsHM='; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Study Shelf</title>
 <meta name="description" content="A personal library for PDF, EPUB and text: a 3D bookshelf and reader with highlighter, pen and pencil, fully offline.">
 <meta name="theme-color" content="#e6e3db">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Folio">
+<meta name="apple-mobile-web-app-title" content="Study Shelf">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preload" href="fonts/folio-serif.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/plan.css"><!-- study -->
+<link rel="stylesheet" href="css/cards.css"><!-- study -->
+<link rel="stylesheet" href="css/review.css"><!-- study -->
+<link rel="stylesheet" href="css/study.css"><!-- study -->
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
 </head>
 <!-- .s: only on the shelf; .r: only while a book is open. Icons and names: ui.js -->
@@ -27,6 +34,8 @@
     <button type="button" class="ib" id="now-btn" data-i="index" data-n="All books"></button>
     <button type="button" class="ib" id="find-btn" data-i="loupe" data-n="Search"></button>
     <button type="button" class="ib s" id="sort-btn" data-i="arrange" data-n="Arrange the shelf" aria-haspopup="true" aria-expanded="false"></button>
+    <!-- study: what is due, and the panel behind it (js/ui-study.js) -->
+    <button type="button" class="ib s" id="study-btn" aria-label="Study" title="Study" aria-pressed="false"><span data-i="study"></span><span id="study-due"></span></button>
   </div>
   <button type="button" id="bar-name" hidden></button>
   <div class="cap">
@@ -69,6 +78,7 @@
     <button type="button" class="ib" id="rb-undo" data-i="undo" data-n="Undo" disabled></button>
     <button type="button" class="ib" id="rb-redo" data-i="redo" data-n="Redo" hidden></button>
     <button type="button" class="ib" id="rb-note" data-i="note" data-n="Sticky note" aria-pressed="false"></button>
+    <button type="button" class="ib toggle" id="rb-snip" data-i="snip" data-n="Snip a part of the page" aria-pressed="false"></button><!-- study -->
     <button type="button" class="ib" id="rb-mag" data-i="glass" data-n="Reading glass" aria-pressed="false"></button>
   </div>
 </nav>
@@ -108,6 +118,7 @@
   <button type="button" class="ib" data-mark="yellow"><i class="dot"></i></button>
   <button type="button" class="ib" data-mark="pink"><i class="dot"></i></button>
   <button type="button" class="ib" data-act="note" data-i="note" data-n="Stick a note to it"></button>
+  <button type="button" class="ib" data-act="card" data-i="cards" data-n="Make a card of it"></button><!-- study -->
   <button type="button" class="ib" data-act="find" data-i="loupe" data-n="Find in this book"></button>
 </div>
 
@@ -118,11 +129,33 @@
   <textarea id="note-text" rows="5" aria-label="Your note" placeholder="Write a note"></textarea>
   <div id="note-foot"></div>
 </div>
+<!-- study: the card composer (js/ui-cards.js) -->
+<div class="pop" id="card-pop" role="group" aria-label="Card" hidden>
+  <div class="cd-side">
+    <label class="quiet" for="cd-front">Question</label>
+    <div class="cd-pic" id="cd-pic-f" hidden></div>
+    <textarea id="cd-front" rows="2" aria-label="Question" placeholder="Write the question"></textarea>
+  </div>
+  <div class="cd-side">
+    <label class="quiet" for="cd-back">Answer</label>
+    <div class="cd-pic" id="cd-pic-b" hidden></div>
+    <textarea id="cd-back" rows="2" aria-label="Answer" placeholder="Write the answer"></textarea>
+  </div>
+  <div class="chips" id="cd-acts"></div>
+  <div id="cd-foot"></div>
+</div>
 
 <aside id="panel" hidden>
   <div class="panel-head"><h2 id="panel-name"></h2><div id="panel-tools"></div><button type="button" class="ib" id="panel-close" data-i="close" data-n="Close"></button></div>
   <div class="panel-body" id="panel-body"></div>
 </aside>
+<!-- study: the review layer (js/ui-review.js, css/review.css) -->
+<div id="review" role="dialog" aria-modal="true" aria-labelledby="rv-name" hidden>
+  <header class="rv-head"><span id="rv-left" class="quiet" aria-live="polite"></span><h2 id="rv-name"></h2><span class="rv-tools"><button type="button" class="ib" id="rv-undo" data-act="rv-undo" data-i="undo" data-n="Take the last answer back (Z)" aria-keyshortcuts="Z" hidden></button><button type="button" class="ib" id="rv-close" data-act="rv-close" data-i="close" data-n="Close"></button></span></header>
+  <div id="rv-body" tabindex="-1" role="group" aria-labelledby="rv-name"></div>
+  <p id="rv-say" role="status"></p>
+  <footer id="rv-foot"></footer>
+</div>
 
 <button type="button" id="flag-tip" hidden></button>
 <div id="toast" role="status" aria-live="polite"><span></span><i></i></div>

@@ -35,10 +35,10 @@ export class ReaderFit {
     const W = app.width;
     const H = app.height;
     const base = app.cameraBase;
-    const key = `${W}x${H}|${base.x.toFixed(2)},${base.y.toFixed(2)},${base.z.toFixed(2)}|${this.flagsUp}`;
+    const key = `${W}x${H}-${app.overTop}|${base.x.toFixed(2)},${base.y.toFixed(2)},${base.z.toFixed(2)}|${this.flagsUp}`;
     if (this.fitCache && this.fitCache.key === key && this.fitCache.d === d) return this.fitCache.fit;
     const tanH = Math.tan((app.camera.fov * DEG) / 2);
-    const top = FULL.top;
+    const top = FULL.top + app.overTop; // (study: under the title bar of the Mac app, which lies over the page)
     const bottom = H - FULL.bottom;
     const availH = Math.max(100, bottom - top);
     const availW = Math.max(100, W - 2 * FULL.side);

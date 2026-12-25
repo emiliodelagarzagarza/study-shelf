@@ -6,7 +6,7 @@ import { drawStroke, inkSettings } from './ink.js';
 import { noteColor } from './notes.js';
 import { firstInside, pageOf } from './leaves.js';
 import { notesOn } from './textmarks.js';
-import { $, esc, field, typing } from './ui-common.js';
+import { $, esc, field, overTop, typing } from './ui-common.js';
 import { plain } from './text.js';
 import { wordsUnder } from './words.js';
 
@@ -25,6 +25,7 @@ export class BookUI {
       if (!b || !r.picked) return;
       if (b.dataset.mark) return r.markPicked(b.dataset.mark);
       if (b.dataset.act === 'note') return r.notePicked();
+      if (b.dataset.act === 'card') return this.cardFromPicked(); // study: “Make a card of it” (ui-cards.js)
       const text = r.pickedText();
       if (b.dataset.act === 'find') {
         r.dropPicked();
@@ -74,7 +75,7 @@ export class BookUI {
     const { app } = this;
     const r = app.reader;
     const { meta } = r;
-    const outline = (r.outline || meta.outline || []).slice(0, 400);
+    const outline = r.outline || meta.outline || []; // (study: all of it, see readOutline)
     const page = r.pageHere();
     let here = -1;
     outline.forEach((o, i) => o.page && (meta.rtl ? o.page >= page : o.page <= page + (r.solo ? 0 : 1)) && (here = i));
@@ -85,14 +86,16 @@ export class BookUI {
       `<div class="meter" id="f-way" hidden><i></i></div>
        <div id="f-finds" hidden></div>
        <div id="f-rest">
-         <div class="seg" role="tablist">${outline.length ? t('contents', 'index', 'Contents') : ''}${t('pages', 'pages', 'Pages')}${t('flags', 'flag', 'Bookmarks')}${t('notes', 'mark', 'Your notes')}<button type="button" data-act="all" aria-label="All books" title="All books">${ICON.shelf}</button></div>
-         <div data-pane="contents"><ul class="rows">${outline.map((o, i) => `<li><button type="button" class="d${Math.min(3, o.depth)}${i === here ? ' here' : ''}" data-page="${o.page || ''}"><span>${esc(o.title)}</span><span class="n">${o.page ? r.pageName(o.page) : ''}</span></button></li>`).join('')}</ul></div>
+         <div class="seg" role="tablist">${outline.length ? t('contents', 'index', 'Contents') : ''}${t('plan', 'plan', 'Chapters') /* study: the Chapters list */}${t('pages', 'pages', 'Pages')}${t('flags', 'flag', 'Bookmarks')}${t('notes', 'mark', 'Your notes')}<button type="button" data-act="all" aria-label="All books" title="All books">${ICON.shelf}</button></div>
+         <div data-pane="contents"><ul class="rows">${outline.map((o, i) => `<li><button type="button" class="d${Math.min(3, o.depth)}${i === here ? ' here' : ''}" data-page="${esc(o.page || '')}"><span>${esc(o.title)}</span><span class="n">${o.page ? esc(r.pageName(o.page)) : ''}</span></button></li>`).join('')}</ul></div>
+         ${/* study: the Chapters list, filled when its tab is first shown (js/ui-plan.js) */ ''}<div data-pane="plan"></div>
          <div data-pane="pages"><div class="thumbs" style="--shape:${(r.d.Wp / r.d.Hp).toFixed(4)}"></div></div>
          <div data-pane="flags"></div>
          <div data-pane="notes"></div>
        </div>`,
       field('f-q', 'Search in this book', finding && r.search ? r.search.q : ''),
     );
+    this.cardsTab(body); // study: a tab for the book's cards, added before the tabs are bound (ui-cards.js)
     this.panel.setAttribute('aria-label', meta.title);
     const f = $('f-q');
     let wait = 0;
@@ -125,7 +128,7 @@ export class BookUI {
     });
     const made = {};
     if (tab === 'contents' && !outline.length) tab = 'pages';
-    const first = tab || (outline.length ? this.bookTab : ['notes', 'flags'].includes(this.bookTab) ? this.bookTab : 'pages') || 'contents';
+    const first = tab || (outline.length ? this.bookTab : ['notes', 'flags', 'plan', 'cards'].includes(this.bookTab) ? this.bookTab : 'pages') || 'contents';
     this.tabs(body, first, (k) => {
       if (k !== 'pages' || outline.length) this.bookTab = k;
       if (!made[k]) {
@@ -133,6 +136,8 @@ export class BookUI {
         if (k === 'pages') this.fillPages(body.querySelector('.thumbs'));
         if (k === 'flags') this.fillFlags(body.querySelector('[data-pane="flags"]'));
         if (k === 'notes') this.fillNotes(body.querySelector('[data-pane="notes"]'));
+        if (k === 'plan') this.fillPlan(body.querySelector('[data-pane="plan"]'), meta); // study: the Chapters list
+        if (k === 'cards') this.fillCards(body.querySelector('[data-pane="cards"]')); // study: the book's cards (ui-cards.js)
       }
       const at = body.querySelector(`[data-pane="${k}"] .here`);
       if (at) at.scrollIntoView({ block: 'center' });
@@ -283,9 +288,10 @@ export class BookUI {
         .map((x, i) =>
           x.sticky
             ? `<li><button type="button" data-sticky="${i}" style="--c:rgb(${noteColor(x.sticky.c).rgb.join(',')})"><i class="slip"></i><span class="w">${esc(x.sticky.t)}${x.sticky.q ? `<small>${esc(x.sticky.q)}</small>` : ''}</span><span class="n">${esc(r.pageName(x.page))}</span></button></li>`
-            : `<li><button type="button" data-page="${x.page}" data-note="${i}"${x.color ? ` style="--c:rgb(${x.color.join(',')})"` : ''}>${x.color ? '<span class="w lit"></span>' : '<canvas></canvas>'}<span class="n">${esc(r.pageName(x.page))}</span></button></li>`,
+            : `<li><button type="button" data-page="${esc(x.page)}" data-note="${i}"${x.color ? ` style="--c:rgb(${esc(x.color.join(','))})"` : ''}>${x.color ? '<span class="w lit"></span>' : '<canvas></canvas>'}<span class="n">${esc(r.pageName(x.page))}</span></button></li>`,
         )
         .join('')}</ul>`;
+    this.questionMarks(box, rows); // (study) a question wears its mark in the list too
     const tools = box.firstElementChild;
     for (const b of box.querySelectorAll('[data-note]')) {
       const x = rows[+b.dataset.note];
@@ -337,6 +343,12 @@ export class BookUI {
     this.placePicked();
   }
 
+  /** (study) The keyboard goes to what can be done with them. */
+  toPicked() {
+    if ($('picked').hidden) this.showPicked();
+    $('picked').querySelector('button').focus();
+  }
+
   hidePicked() {
     $('picked').hidden = true;
   }
@@ -346,15 +358,17 @@ export class BookUI {
     const el = $('picked');
     if (el.hidden) return;
     const box = this.app.reader.pickedBox();
+    el.style.visibility = box ? '' : 'hidden'; // (their page is still coming down)
     if (!box) return;
     const w = el.offsetWidth;
     const h = el.offsetHeight;
     const W = window.innerWidth;
     const H = window.innerHeight;
+    const top = overTop() + 8;
     const over = box.t - h - 22;
     const under = box.b + 26;
     el.style.left = `${Math.round(clamp((box.l + box.r) / 2 - w / 2, 8, W - w - 8))}px`;
-    el.style.top = `${Math.round(over > 8 ? over : under + h < H - 8 ? under : clamp(over, 8, H - h - 8))}px`;
+    el.style.top = `${Math.round(over > top ? over : under + h < H - 8 ? under : clamp(over, top, H - h - 8))}px`;
   }
 }
 

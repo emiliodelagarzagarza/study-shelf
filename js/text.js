@@ -412,10 +412,10 @@ export class BookText {
     this.listeners = new Set();
   }
 
-  /** The PDF is open: read on (at once if it was read another time). */
-  async start(doc) {
+  /** The PDF is open: read on (at once if it was read another time). file: which it is (textstore.js). */
+  async start(doc, file = 0) {
     this.doc = doc;
-    const kept = await notes.getText(this.meta.id);
+    const kept = await notes.getText(this.meta.id, file);
     if (this.over) return;
     if (kept && kept.length === this.meta.pages) {
       this.pages = kept.map((t) => t && letters(t));
@@ -436,7 +436,7 @@ export class BookText {
       this.done = n;
       if (n % 20 === 0) this.tell();
     }
-    notes.putText(this.meta.id, this.pages);
+    notes.putText(this.meta.id, this.pages, file);
     this.tell();
   }
 

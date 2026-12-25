@@ -13,12 +13,17 @@ const HAND = { palm: 90, far: 28, soon: 350, just: 600, farther: 56 }; // px acr
 // (zoomed in, nothing can be turned by mistake: there it moves the page at any speed; just after the Pencil, further on)
 const STILL = { touch: 8, mouse: 3 }; // px: moved no further, it's a tap
 
+/** (study) What the Mac app tells of a tablet's pen, whose events come as a mouse's: main.js, penBy. */
+export const tablet = { now: null };
+
 function penPressure(e) {
+  if (tablet.now && e.pointerType === 'mouse') return Math.max(0.02, tablet.now.pressure);
   return e.pointerType === 'pen' ? Math.max(0.02, e.pressure || 0) : null;
 }
 
 /** How high the Pencil stands over the page (radians, π/2 upright), or null when the device doesn't say. */
 function penTilt(e) {
+  if (tablet.now && e.pointerType === 'mouse') return tablet.now.height;
   if (e.pointerType !== 'pen') return null;
   if (typeof e.altitudeAngle === 'number' && (e.tiltX || e.tiltY || e.altitudeAngle !== Math.PI / 2)) return e.altitudeAngle;
   if (!e.tiltX && !e.tiltY) return null; // no tilt reported (or truly upright: nothing to shade either way)
@@ -60,11 +65,12 @@ export class Gestures {
     if (!this.active) return null;
     this.raycaster.setFromCamera(this.ndc(x, y), this.app.camera);
     const meshes = [];
-    for (const leaf of this.leafOf.values()) if (leaf.resting) meshes.push(leaf.mesh);
+    const up = this.lifted; // (the edge the mouse has raised is still the page you see and mean, not the one below it)
+    for (const leaf of this.leafOf.values()) if (leaf.resting || (up && leaf.k === up.k)) meshes.push(leaf.mesh);
     const hit = this.raycaster.intersectObjects(meshes, false)[0];
     if (!hit) return null;
     const leaf = hit.object.userData.leaf;
-    const front = leaf.side === 0;
+    const front = leaf.resting ? leaf.side === 0 : up.dir > 0;
     const page = this.sidesOf(leaf.k)[front ? 0 : 1];
     if (!page) return null;
     return { leaf, page, front, u: front ? hit.uv.x : 1 - hit.uv.x, v: 1 - hit.uv.y, uvx: hit.uv.x, uvy: hit.uv.y };
@@ -109,6 +115,7 @@ export class Gestures {
     if (this.pointers.size === 2) {
       // pinch: abandon whatever the first finger started
       if (this.gesture && this.gesture.mode === 'note') this.dropNote(this.gesture, true);
+      if (this.gesture && this.gesture.mode === 'snip') this.dropSnip(this.gesture, null); // study: a second finger gives a snip's box up (study/snip.js)
       if (this.gesture && this.gesture.mode === 'pick') this.offerPicked();
       if (this.drawing && this.drawing.mode === 'follow') this.followEnd(false);
       if (this.gesture && this.gesture.mode === 'catch') this.brakeAll(false);
@@ -147,14 +154,15 @@ export class Gestures {
       else this.dropPicked();
     }
 
-    if (this.takeNote(e.clientX, e.clientY, e.pointerType)) return;
+    if (this.takeSnip(e.clientX, e.clientY, e.pointerType)) return; // study: while a snip is wanted every press is its (study/snip.js)
+    if (this.takeNote(e.clientX, e.clientY, tablet.now ? 'pen' : e.pointerType)) return;
 
     const drawing = this.tool && (e.pointerType !== 'touch' || !this.app.penSeen);
     if (drawing) {
       const hit = this.hitPage(e.clientX, e.clientY);
       if (hit) {
         const pen = e.pointerType === 'pen';
-        if (this.tool === 'eraser') {
+        if (this.tool === 'eraser' || (tablet.now && tablet.now.eraser)) {
           this.ink.eraseAt(hit.page, hit.u, hit.v);
           this.drawing = { mode: 'erase', leaf: hit.leaf, front: hit.front, pen, id: e.pointerId };
         } else if (this.followFrom(hit)) {
@@ -283,6 +291,10 @@ export class Gestures {
       this.dragNote(g, p);
       return;
     }
+    if (g.mode === 'snip') {
+      this.dragSnip(g, p); // study: a snip's box is drawn (study/snip.js)
+      return;
+    }
     if (g.mode === 'catch' && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) > 8) {
       // a swipe on with the leaf's own turn queues the next one; pulled any other way, the leaf is caught
       const sx = e.clientX - p.x0;
@@ -362,6 +374,10 @@ export class Gestures {
     }
     if (g && g.mode === 'note') {
       this.dropNote(g, e.type === 'pointercancel');
+      return;
+    }
+    if (g && g.mode === 'snip') {
+      this.dropSnip(g, e); // study: a snip's box is let go (study/snip.js)
       return;
     }
     if (g && g.mode === 'slide') {
@@ -481,6 +497,7 @@ export class Gestures {
   /** The mouse over the open book: only the page edge under it answers, the book itself lies still. */
   mouseHover(x, y) {
     const h = this.hover;
+    if (this.snipping) return this.snipHover(h); // study: a cross over the book, and no page's edge comes up (study/snip.js)
     if (this.pickFlag(x, y)) {
       h.target = 0;
       this.app.canvas.style.cursor = 'pointer';
@@ -521,7 +538,12 @@ export class Gestures {
 
   wheel(e) {
     if (!this.active || this.phase !== 'reading') return;
+    const by = this.app.wheelIs; // (what the Mac app says of the wheel: main.js, wheelBy)
+    if (this.brushed(e, by)) return;
     this.app.ui.closeNote();
+    // (what brings the page close, or moves it about there, is no push at a leaf: should it glide on when the page is whole
+    // again, it turns none)
+    if (e.ctrlKey || e.metaKey || this.zoomed) this.app.wheelOff = true;
     if (e.ctrlKey || e.metaKey) {
       const z0 = this.zoomTarget;
       this.zoomAround(e.clientX, e.clientY, z0, this.zoomStep(Math.exp(-this.wheelZoom(e))), this.panTarget.clone());
@@ -538,19 +560,48 @@ export class Gestures {
       return;
     }
     const now = performance.now();
-    this.wheelAcc = (this.wheelAcc || 0) + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY);
+    // two fingers turn one leaf, however hard they push, and not a second one the same way before they are lifted. What
+    // glides on after them turns it for a light flick, which was not far enough by itself; after that it turns none, nor
+    // does what was pushed somewhere else, in a list say
+    if (by === 'glide' && (this.wheelWent || this.app.wheelOff)) return;
+    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    // (and a notch of a mouse's wheel is a leaf, however slowly it is turned)
+    this.wheelAcc = by === 'notch' ? Math.sign(d) * 51 : (this.wheelAcc || 0) + d;
     clearTimeout(this.wheelReset);
     this.wheelReset = setTimeout(() => (this.wheelAcc = 0), 200);
+    if (by === 'fingers' && this.wheelWent * this.wheelAcc > 0) this.wheelAcc = 0;
     if (now - (this.wheelLast || 0) < 380) return;
-    if (this.wheelAcc > 50) {
-      this.wheelAcc = 0;
-      this.wheelLast = now;
-      this.next();
-    } else if (this.wheelAcc < -50) {
-      this.wheelAcc = 0;
-      this.wheelLast = now;
-      this.prev();
-    }
+    if (Math.abs(this.wheelAcc) <= 50) return;
+    const on = this.wheelAcc > 0;
+    // (while a leaf is still in the air the other way, none can be turned: fingers that stay down turn it when that one lies)
+    if (this.flights.some((f) => f.dir > 0 !== on)) return;
+    this.wheelAcc = 0;
+    this.wheelLast = now;
+    this.wheelWent = on ? 1 : -1;
+    if (on) this.next();
+    else this.prev();
+  }
+
+  /**
+   * A note is being written and the wheel has hardly moved, or two fingers have hardly moved apart: a hand has brushed the
+   * trackpad. That does not take the note away, for the letters typed next would be keys of the book. What moves on for
+   * longer than a brush is meant.
+   */
+  brushed(e, by) {
+    const pinch = e.ctrlKey && !this.app.ctrlDown; // (see wheelZoom. It is told of no wheel, and `by` is that of the last one)
+    if (!this.app.ui.noteOpen || ((e.ctrlKey || e.metaKey) && !pinch)) return false;
+    if (by === 'glide' && !pinch && !this.zoomed) return (this.app.wheelOff = true); // (what glides on after two fingers turns no leaf either, nor once the note is shut)
+    if ((by === 'notch' && !pinch) || document.activeElement !== document.getElementById('note-text')) return false;
+    const now = performance.now();
+    const far = Math.max(Math.abs(e.deltaX), Math.abs(e.deltaY)) * (e.deltaMode === 1 ? 40 : pinch ? 10 : 1);
+    this.brush = now - (this.brushAt || 0) < 200 ? this.brush + far : far;
+    this.brushAt = now;
+    return (this.app.wheelOff = this.brush <= 50); // (nor does what glides on after a brush, should the note be shut meanwhile)
+  }
+
+  /** Two fingers have been set on the trackpad anew: what they do is theirs, and nothing is left of what was before. */
+  wheelAnew() {
+    this.wheelAcc = this.wheelLast = this.wheelWent = 0;
   }
 
 

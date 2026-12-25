@@ -274,6 +274,8 @@ body[data-mode='shelf'] #bar-name {
   left: 50%;
   bottom: calc(var(--b) + 10px);
   transform: translateX(-50%);
+  width: max-content; /* (study: else it gets half the window at most, and a page called “Table of Contents” ran into the arrow) */
+  max-width: calc(100vw - 16px);
   height: 62px;
   padding: 0 8px;
   border-radius: 24px;
@@ -294,6 +296,15 @@ body[data-mode='shelf'] #bar-name {
   font-size: 17px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+/* (study) what a PDF calls its pages can be as long as it likes: it is cut off, here and in the lists */
+:is(#rb-pages, #rb-back, .goon .btn) span {
+  display: inline-block;
+  max-width: 10em;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
 }
 #rb-pages i {
   font-style: normal;
@@ -367,6 +378,7 @@ body[data-theme='dark'] #tray-mini canvas {
   overflow: hidden;
   z-index: 11;
   opacity: 0;
+  visibility: hidden; /* (the Tab key does not go to it either) */
   pointer-events: none;
   transform: scale(0.6);
 }
@@ -378,7 +390,7 @@ body[data-theme='dark'] #tray-mini canvas {
 #bar,
 #tray,
 #tray-mini {
-  transition: opacity 0.28s ease, transform 0.34s cubic-bezier(0.3, 0.9, 0.3, 1);
+  transition: opacity 0.28s ease, visibility 0.28s, transform 0.34s cubic-bezier(0.3, 0.9, 0.3, 1);
 }
 body[data-mode='reading'][data-chrome='hidden'] #bar,
 body[data-mode='reading'][data-chrome='hidden'] #tray {
@@ -396,6 +408,7 @@ body[data-chrome='hidden'] :is(#bar, #tray) * {
 }
 body[data-mode='reading'][data-chrome='hidden'][data-tool] #tray-mini {
   opacity: 0.92;
+  visibility: visible;
   pointer-events: auto;
   transform: none;
 }
@@ -407,7 +420,7 @@ body[data-mode='reading'][data-chrome='hidden'][data-tool] #tray-mini {
   border-radius: 22px;
   padding: 14px;
   max-width: calc(100vw - 20px);
-  max-height: calc(100vh - 90px);
+  max-height: calc(100vh - 90px - var(--t));
   overflow: auto;
   overscroll-behavior: contain;
   animation: pop 0.17s ease-out;
@@ -882,7 +895,7 @@ input[type='range']::-moz-range-thumb {
   font-variant-numeric: tabular-nums;
 }
 .goto-num input {
-  width: 66px;
+  width: max(66px, calc(var(--name, 0ch) + 20px)); /* (--name: the longest page name, ui.js) */
   height: 40px;
   border: 0;
   border-radius: 11px;
@@ -904,7 +917,7 @@ input[type='range']::-moz-range-thumb {
   font-size: 14px;
 }
 .goto-own input {
-  width: 66px;
+  width: max(66px, calc(var(--name, 0ch) + 20px));
   height: 36px;
   border: 0;
   border-radius: 11px;
@@ -1139,6 +1152,11 @@ input[type='range']::-moz-range-thumb {
   background: var(--fill2);
 }
 .rows .n {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   margin-left: auto;
   color: var(--text2);
   font-size: 15px;
@@ -1269,6 +1287,9 @@ input[type='range']::-moz-range-thumb {
   border-radius: 6px;
   max-width: calc(100% - 50px);
 }
+.notes .n {
+  flex: 0 1 auto; /* (study: beside a drawing as wide as that, a page's name gives way) */
+}
 .notes .flag {
   display: flex;
   align-items: center;
@@ -1359,6 +1380,10 @@ input[type='range']::-moz-range-thumb {
   gap: 8px;
 }
 .chips button {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   min-width: 46px;
   height: 40px;
   padding: 0 12px;
@@ -1470,6 +1495,10 @@ input[type='range']::-moz-range-thumb {
   position: absolute;
   opacity: 0;
   pointer-events: none;
+}
+.checks input:focus-visible ~ .tick {
+  outline: 2.5px solid var(--fg);
+  outline-offset: 2px;
 }
 .checks .w {
   flex: 1;
@@ -1771,6 +1800,9 @@ summary svg {
   position: fixed;
   left: 0;
   top: 0;
+  max-width: min(420px, calc(100vw - 24px));
+  overflow: hidden;
+  white-space: nowrap;
   height: 44px;
   padding: 0 10px 0 16px;
   border-radius: 22px;
@@ -1786,14 +1818,21 @@ summary svg {
   opacity: 1;
 }
 #flag-tip svg {
+  flex: none;
   width: 20px;
   height: 20px;
+}
+#flag-tip .name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 #toast {
   position: fixed;
   left: 50%;
   bottom: calc(var(--b) + 26px);
   transform: translate(-50%, 10px);
+  width: max-content; /* (study: else no wider than half the window, for it is hung up at the middle of it) */
   max-width: min(560px, calc(100vw - 40px));
   padding: 12px 20px;
   border-radius: 23px;
@@ -1814,12 +1853,23 @@ summary svg {
   padding: 8px 8px 8px 20px;
   pointer-events: auto;
 }
+/* (study: a sentence that is too long for one line goes on in the next; the end of it was cut off. The name of a file, while
+   it is read or waits to be saved, stays in one) */
 #toast span {
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
   overflow: hidden;
+  overflow-wrap: anywhere;
+  text-align: center;
+  text-wrap: balance;
+  font-variant-numeric: tabular-nums;
+}
+#toast.going span,
+#toast.offer span {
+  display: block;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-variant-numeric: tabular-nums;
 }
 #toast i {
   position: absolute;
@@ -1883,8 +1933,13 @@ body[data-mode='reading'] #empty {
     left: 8px;
     right: 8px;
     transform: none;
+    width: auto;
+    max-width: none;
     justify-content: space-between;
     padding: 0 4px;
+  }
+  :is(#rb-pages, #rb-back) span {
+    max-width: 3.6em;
   }
   #tray :is(#rb-prev, #rb-next, #rb-mag) {
     display: none;

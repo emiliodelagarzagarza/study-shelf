@@ -1,0 +1,332 @@
+/* Study: the bar's button and its count, the Study panel (today, your books, your questions), a sticky note that is a
+   question. Linked after app.css, whose classes and tokens it is built from; no colour here but theirs. */
+
+/* ------------------------------------------------------------------ the bar's button */
+#study-btn {
+  padding: 0 11px; /* (the cap stays where it is when a number comes to stand beside it) */
+}
+#study-btn[aria-pressed='true'] {
+  background: var(--fill2);
+}
+#study-due {
+  padding-left: 3px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+#study-due:empty {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ the library cannot be opened: said in its place */
+#shut-out {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+}
+body[data-shut-out] :is(#bar, #empty) {
+  display: none;
+}
+#shut-out h2 {
+  margin: 0;
+  font-size: 22px;
+}
+#shut-out p {
+  margin: 0;
+  max-width: 46ch;
+  line-height: 1.5;
+}
+#shut-out .quiet {
+  font-size: 13px;
+}
+
+/* ------------------------------------------------------------------ the panel */
+.sy .line > h3 {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sy .n {
+  white-space: nowrap;
+}
+.rows .n.sy-late {
+  color: var(--flag);
+}
+/* a small button at the end of a line or a row: Review, Recall, Drill */
+.sy .sy-s {
+  flex: none;
+  width: auto;
+  min-height: 0;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 12px;
+}
+/* the last fourteen days, a bar each; this week's stand out */
+.sy-days {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 56px;
+  margin-top: 10px;
+}
+.sy-days i {
+  flex: 1;
+  min-height: 2px;
+  border-radius: 2px;
+  background: var(--fill2);
+}
+.sy-days i.now {
+  background: color-mix(in srgb, var(--fg) 72%, transparent);
+}
+/* a book: how much of it is read, its cards, its time; beside it, a way to drill them */
+.sy-book {
+  display: flex;
+  align-items: center;
+}
+.sy-book > button:first-child {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  padding: 8px 10px;
+}
+.sy-book .meter {
+  height: 4px;
+  margin: 6px 0 2px;
+}
+.sy-book .sy-s {
+  margin-right: 10px;
+}
+
+/* ------------------------------------------------------------------ questions */
+/* the book they were asked in */
+.sy-of {
+  margin: 12px 0 2px;
+  font: 400 16px/1.3 var(--serif);
+}
+.line + .sy-of {
+  margin-top: 2px;
+}
+/* one: a tick that says it is answered, the question, the words it was stuck to, its page */
+.sy-q {
+  display: flex;
+  align-items: flex-start;
+}
+.sy-q label,
+.checks label {
+  position: relative; /* (its box lies in it: else the keyboard, going to one far down the list, scrolls the whole panel away) */
+}
+.sy-q label {
+  flex: none;
+  width: auto;
+  padding: 6px 2px 6px 10px;
+  cursor: pointer;
+}
+.sy-q .tick {
+  display: grid;
+}
+.sy-q input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.sy-q input:focus-visible ~ .tick {
+  outline: 2.5px solid var(--fg);
+  outline-offset: 2px;
+}
+.sy-q button {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  align-items: flex-start;
+  padding: 10px 10px 10px 8px;
+  line-height: 1.42;
+}
+.sy-q .w {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sy-q .w small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-top: 3px;
+  font: 400 14px/1.4 var(--serif);
+  color: var(--text2);
+}
+.sy-q.done button {
+  color: var(--text2);
+}
+/* "3 answered": they are shown again, ticked */
+.sy-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin: 8px 0 0 -6px;
+  padding: 0 12px 0 6px;
+  border-radius: 12px;
+  color: var(--text2);
+  font-size: 14px;
+}
+.sy-more svg {
+  width: 18px;
+  height: 18px;
+  transition: transform 0.15s ease;
+}
+.sy-more[aria-pressed='true'] svg {
+  transform: rotate(90deg);
+}
+@media (hover: hover) {
+  .sy-more:hover {
+    background: var(--fill);
+  }
+}
+/* in an open book's "Your notes": the row of a question */
+.sy-mark {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 2px;
+  color: var(--text2);
+}
+.sy-mark svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* ------------------------------------------------------------------ the settings: Study's two lines */
+#sy-set .seg {
+  flex: none;
+}
+#sy-set .seg button {
+  flex: auto; /* (three small ones: they and the words beside them keep to one line) */
+  min-width: 0;
+  padding: 0 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ a sticky note, opened: its question button */
+#note-pop {
+  width: 326px; /* (eight more than it had: the foot takes one more button) */
+}
+#note-foot .dot {
+  flex: none;
+}
+#note-foot [data-act='ask'] {
+  min-width: 44px;
+  height: 44px;
+  border-radius: 14px;
+}
+#note-foot [data-act='ask'][aria-pressed='true'] {
+  background: var(--fill2);
+}
+/* (asked whether the note may go, it makes room as the colours do) */
+#note-foot:has([data-act='note-del-yes']:not([hidden])) [data-act='ask'] {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ narrow */
+@media (max-width: 640px) {
+  /* (no room for a number beside the cap: a dot says that something is due) */
+  #study-btn {
+    position: relative;
+    padding: 0 9px;
+  }
+  #study-due {
+    position: absolute;
+    top: 9px;
+    right: 5px;
+    width: 7px;
+    height: 7px;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--flag);
+    font-size: 0;
+  }
+}
+@media (max-width: 400px) {
+  /* (four buttons on either side of the shelf's bar now: on a phone they stand a little closer) */
+  body[data-mode='shelf'] #bar .ib {
+    min-width: 37px;
+  }
+  #study-btn {
+    padding: 0 6.5px;
+  }
+}
+@media (max-width: 345px) {
+  /* (the note is as wide as the screen lets it be: its foot closes up) */
+  #note-foot,
+  #note-foot .inks {
+    gap: 4px;
+  }
+}
+
+/* ------------------------------------------------------------------ an open book's panel */
+/* Its lists open at the page you are at, which may be far down: the tabs stay at the head of them, and under the tabs of
+   the Chapters list the line that says how far along you are. What is scrolled goes away under them. */
+#f-rest > .seg,
+[data-pane='plan'] .pl-sum {
+  position: sticky;
+  z-index: 2;
+}
+#f-rest > .seg {
+  top: 0;
+  background: none;
+}
+#f-rest > .seg::before,
+#f-rest > .seg::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -4px -20px -8px;
+  background: var(--panel);
+}
+#f-rest > .seg::after {
+  inset: 0;
+  border-radius: 13px;
+  background: var(--fill);
+}
+[data-pane='plan'] .pl-sum {
+  top: 44px;
+  margin: 0 -20px;
+  padding: 8px 20px 6px;
+  background: var(--panel);
+}
+.panel-body:has(> #f-rest:not([hidden])) {
+  scroll-padding-top: 90px; /* (what the keyboard goes to does not stop under them) */
+}
+
+/* what cannot be kept is said at the head of the Study panel */
+.sy-lost {
+  margin: 14px 0 0;
+  color: var(--flag);
+}
+/* The flag's red is made for paper: words in it cannot be read on a dark or a coloured panel, so there it is lightened. */
+body:is([data-theme='dark'], [data-theme='color'], [data-night]) :is(.rows .n.sy-late, .pl-go small .pl-late, .sy-lost) {
+  color: color-mix(in srgb, var(--flag) 45%, #fff);
+}
+body[data-theme='color']:not([data-night]) :is(.rows .n.sy-late, .pl-go small .pl-late, .sy-lost) {
+  color: color-mix(in srgb, var(--flag) 20%, #fff);
+}
+
+/* ------------------------------------------------------------------ for a screen reader: beside the picture, out of sight (ui-voice.js) */
+#voice {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}

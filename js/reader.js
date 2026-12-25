@@ -17,6 +17,9 @@ import { openPdf, renderQueue, readOutline } from './pdfdoc.js';
 import * as pagestore from './pagestore.js';
 import { canvasTexture, standInPage } from './textures.js';
 import { Notes } from './notes.js';
+import { Snip } from './study/snip.js'; // study: a part of a page taken as a picture
+import { ByKey } from './study/bykey.js'; // study: words, notes and snips with the keyboard alone
+import { sameOutline } from './study/db.js'; // study: is the outline kept with the book the one it has?
 import * as store from './store.js';
 import { DEG, _N, _P, _T, _U, _e, _m, _q, _v, _w } from './reader-common.js';
 import { ReaderFit } from './reader-fit.js';
@@ -26,6 +29,7 @@ import { Gestures } from './gestures.js';
 import { View } from './reader-view.js';
 import { Words } from './words.js';
 import { Thumbs } from './thumbs.js';
+import { keyOf } from './ui-common.js';
 import { clamp, lerp, seg, easeInOutCubic, easeOutCubic, easeInOutSine, smoothDamp, smoothstep } from './anim.js';
 
 // (s) A book opens a few leaves short of your place, as a hand opens it; those last ones fall over after the cover.
@@ -154,6 +158,7 @@ export class Reader {
     this.doc = null;
     this.docs = []; // (a heavy scan's pages are unpacked by two: pages.js)
     this.kept = null;
+    this.fileSize = 0; // study: not read yet
     this.heavy = false;
     const visit = (this.visit = {}); // this opening of a book: what comes back from an earlier one is dropped
     this.outline = null;
@@ -196,8 +201,9 @@ export class Reader {
     app.shelf.openGapWidth = this.computeGapWidth();
 
     this.ink = new InkLayer(this.meta.id, d.Wp / d.Hp, (page) => this.onInkChanged(page), () => app.invalidate());
-    this.ink.onLost = () => app.ui.toast('No room left: your last marks could not be saved', 6000);
+    this.ink.onLost = () => app.ui.toast(`Your last marks could not be saved yet. ${store.NOT_YET}`, 8000);
     this.openNotes();
+    this.openSnip(); // study: no snip is being taken (study/snip.js)
     this.ink.load().then(() => this.refreshAllLeafTextures());
     this.placeLightFrame();
     this.measureView();
@@ -209,12 +215,12 @@ export class Reader {
       this.heavy = true;
       this.prefetchSpread(this.sTarget, 0); // (those there are, already)
     });
-    Promise.all([store.getFile(this.meta.id), known])
-      .then(([blob]) => {
-        if (!blob) throw new Error('The PDF file for this book is missing.');
-        return blob.arrayBuffer();
+    Promise.all([store.bytesOf(this.meta.id), known])
+      .then(([buf]) => {
+        if (!buf) throw new Error('The PDF file for this book is missing.');
+        this.fileSize = buf.byteLength; // study: see madeOf
+        return openPdf(buf);
       })
-      .then((buf) => openPdf(buf))
       .then((doc) => {
         if (!this.active || this.visit !== visit) {
           doc.destroy();
@@ -223,6 +229,7 @@ export class Reader {
         this.doc = doc;
         this.docs = [doc];
         this.readText(doc);
+        this.mendText(doc);
         if (this.meta.size / d.pages > 24e3) this.moreHands(); // (pictures of pages, then)
         // your place first, then the pages seen while opening
         this.prefetchSpread(this.sTarget, 0);
@@ -230,7 +237,13 @@ export class Reader {
         this.requestPage(d.from, 1);
         this.requestPage(d.from - 1, 1);
         readOutline(doc).then((o) => {
+          if (this.visit !== visit) return;
           this.outline = o;
+          // (study: a book that was here before all of its outline was kept, not only the first 400 entries, gets the rest)
+          if (o.length && !this.outdated && !sameOutline(o, this.meta.outline)) {
+            this.meta.outline = o;
+            store.putBook(this.meta).catch(() => {});
+          }
           app.ui.onOutline && app.ui.onOutline(o);
         });
       })
@@ -249,6 +262,9 @@ export class Reader {
 
   close() {
     if (!this.active || this.phase === 'closing') return;
+    // (study: its pages are being made anew and a picture lies over it. It is shut as soon as they are there: reopen. Shut before
+    // that, there was nothing left to open again, and the picture stayed over everything)
+    if (this.held) return void (this.shutLater = true);
     this.showShelf(true);
     // whatever is in the air lands where it was going (a leaf in your hand, on the nearer side)
     this.lifted = null;
@@ -266,6 +282,7 @@ export class Reader {
     this.ink && this.ink.cancel();
     this.closeText();
     this.startNote(false);
+    this.closeSnip(); // study: the snip mode ends with the book (study/snip.js)
     this.app.canvas.title = '';
     this.tool = null;
     this.drawing = this.gesture = null;
@@ -290,8 +307,10 @@ export class Reader {
   hold() {
     if (this.held) return;
     const { app } = this;
+    this.shutLater = false; // study
     clearTimeout(this._saveT);
     this.finishFlights(true);
+    this.finger = this.jumpLanded = null; // (the pages are counted anew: your place is what lies open)
     this.saveSpread();
     this.ink.cancel();
     this.ink.saveNow();
@@ -304,6 +323,33 @@ export class Reader {
     c.height = app.canvas.height;
     c.getContext('2d').drawImage(app.canvas, 0, 0);
     app.canvas.after(c);
+  }
+
+  /**
+   * study: the file that lies open, by its size: what is kept of its pages belongs to it (textstore.js, pagestore.js). Only a text
+   * can become another file; a PDF stays as it is, and has 0.
+   */
+  get madeOf() {
+    return this.meta.text ? this.fileSize || this.meta.size || 0 : 0;
+  }
+
+  /** study: the record of the text tells of another file than the one that lies open: what is read out of this one is not for it. */
+  get outdated() {
+    return !!(this.meta.text && this.fileSize && this.meta.size && this.fileSize !== this.meta.size);
+  }
+
+  /**
+   * study: an older Folio changed the record of a text before the text was set anew. Refused, the file stayed as it was and the
+   * record said other pages than it has, or as many in another type: then only the size tells. It is set now as its record says
+   * (textbook.js: resetBook), once in a sitting.
+   */
+  mendText(doc) {
+    const { id, text, pages, size } = this.meta;
+    const right = doc.numPages === pages && !(size > 0 && size !== this.fileSize);
+    if (!text || right || (this.mended ??= new Set()).has(id)) return;
+    if (this.app.setting === id) return; // (its file was read just before the new one was in: it is opened again at the end of that)
+    this.mended.add(id);
+    this.app.resetText(id, text.choice || {}).catch((err) => console.warn('a text cannot be set as its record says', err));
   }
 
   /** The book has other pages now (textbook.js: resetBook): open again where you were, without a trip to the shelf. */
@@ -319,6 +365,7 @@ export class Reader {
     this.s = this.sTarget;
     this.tl = 99;
     this.update(0, app.clock);
+    this.updateBar(); // (study: it was told of the leaf a few before your place, where a book opens)
     // (it never swung open: the light it lies in, all at once)
     this.placeLightFrame();
     this.rigNow();
@@ -331,7 +378,7 @@ export class Reader {
       const { left, right } = this.spreadPages();
       return (this.solo ? [this.pageHere()] : [left, right]).every((n) => !n || (this.pages.get(n) || {}).tex);
     };
-    for (const until = performance.now() + 6000; this.visit === visit && !there() && performance.now() < until; ) await new Promise((ok) => setTimeout(ok, 40));
+    for (const until = performance.now() + 6000; this.visit === visit && !this.shutLater && !there() && performance.now() < until; ) await new Promise((ok) => setTimeout(ok, 40));
     app.invalidate();
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
@@ -340,6 +387,9 @@ export class Reader {
         setTimeout(() => held.remove(), 320);
       }),
     );
+    if (!this.shutLater) return;
+    this.shutLater = false;
+    this.close(); // (study: asked for while the picture lay over it)
   }
 
   /** `again`: only to be opened anew. */
@@ -478,11 +528,13 @@ export class Reader {
     // leaves in the air, and the stacks they leave and land on
     this.openness = open;
     if (this.updateHover(dt)) busy = true;
+    const air = this.flights.length;
     if (this.updateFlights(dt)) busy = true;
     if (this.easeFold(dt)) busy = true;
     this.layStacks();
     if (this.phase === 'opening' && open >= 1) this.opened();
     this.syncLeaves();
+    if (air && !this.flights.length && this.picked) this.app.ui.placePicked(); // (held near its edge, the page had risen: now that it lies, the words have their place)
     if (this.updateMarkers(dt, this.leftCount())) busy = true;
     this.updateLight();
     // ink drawn since the last frame: just the changed pixels, onto the GPU in place
@@ -963,6 +1015,7 @@ export class Reader {
   // =============================================================== tools & bar
   setTool(tool) {
     this.startNote(false);
+    this.startSnip(false); // study: a tool in hand ends the snip mode (study/snip.js)
     this.tool = this.tool === tool ? null : tool;
     if (!this.tool) this.app.ui.toggleInkPop(false);
     this.hover.target = 0;
@@ -974,7 +1027,7 @@ export class Reader {
 
 
   undo(again = false) {
-    if (!this.ink) return;
+    if (!this.ink || this.held) return;
     const page = again ? this.ink.redo() : this.ink.undo();
     this.updateBar();
     if (page) {
@@ -1048,12 +1101,19 @@ export class Reader {
 
 
   toggleBookmark() {
-    this.setBookmark(this.s, (this.meta.bookmarks || []).includes(this.s) ? null : {});
+    const { s, meta } = this;
+    // (put in again where one was just taken out, by B or the bar's button, it has its name and its colour back)
+    if (!(meta.bookmarks || []).includes(s)) this.setBookmark(s, (this.flagOut && this.flagOut.id === meta.id && this.flagOut.s === s && this.flagOut.flag) || {});
+    else {
+      this.flagOut = { id: meta.id, s, flag: { name: (meta.flagNames || {})[s], color: (meta.flagColors || {})[s] } };
+      this.setBookmark(s, null);
+    }
     this.app.ui.onFlags();
   }
 
   /** A bookmark at the place s, with its name and colour if it has them; null: none there. */
   setBookmark(s, flag) {
+    if (this.held) return; // (study: its places are being counted in new pages: hold)
     const { meta } = this;
     const b = new Set(meta.bookmarks || []);
     if (flag) b.add(s);
@@ -1066,7 +1126,7 @@ export class Reader {
       if (Object.keys(all).length) meta[k] = all;
       else delete meta[k];
     }
-    store.putBook(this.meta).catch(() => {});
+    this.app.keep(this.meta);
     this.syncFlags();
     this.updateBar();
   }
@@ -1109,7 +1169,12 @@ export class Reader {
 
   key(e) {
     if (!this.active) return false;
-    const k = e.key;
+    const k = keyOf(e);
+    if (this.held) {
+      // (study: under the picture nothing can be touched, with a key neither. Esc shuts the book, once its new pages are there)
+      if (k === 'Escape') this.close();
+      return !(e.metaKey || e.ctrlKey);
+    }
     if (e.metaKey || e.ctrlKey) {
       const c = k.toLowerCase();
       if (c === 'z') this.undo(e.shiftKey);
@@ -1119,6 +1184,8 @@ export class Reader {
       else return false;
       return true;
     }
+    if (this.pickKey(k, e)) return true; // study: words picked up by key take the arrows and Return (study/bykey.js)
+    if (k === 'Enter' && (this.placing || this.snipping)) return this.placeByKey(e), true; // study
     switch (k) {
       case 'ArrowRight':
         this.next();
@@ -1129,7 +1196,7 @@ export class Reader {
       // (reading on: to the left in a book that is read from right to left)
       case 'PageDown':
       case ' ':
-        this.meta.rtl ? this.prev() : this.next();
+        !this.meta.rtl === (k === ' ' && e.shiftKey) ? this.prev() : this.next();
         return true;
       case 'PageUp':
         this.meta.rtl ? this.next() : this.prev();
@@ -1184,11 +1251,19 @@ export class Reader {
       case 'n':
         this.startNote();
         return true;
+      case 'w': // study: a word picked up without a pointer (study/bykey.js)
+        this.pickByKey();
+        return true;
+      case 'x': // study: snip a part of the page (study/snip.js)
+        if (!e.repeat) this.startSnip();
+        return true;
       case 'Escape':
+        if (this.snipEscape()) return true; // study: Esc ends the snip mode before anything else (study/snip.js)
         if (this.placing) this.startNote(false);
         else if (this.tool) this.setTool(this.tool);
         else if (this.picked) this.dropPicked();
         else if (this.search) this.endSearch();
+        else if (this.app.magnifier.enabled) this.app.toggleMagnifier(); // (study: like all else that is up, before the book itself)
         else if (this.zoomed) this.home();
         else this.close();
         return true;
@@ -1200,7 +1275,7 @@ export class Reader {
 // The reader's parts, each in its own module, joined into one class: the fit (reader-fit.js), one page or both
 // (reader-view.js), the pages' images (pages.js) and small pictures (thumbs.js), turning leaves (turning.js), gestures
 // (gestures.js), the words (words.js) and sticky notes (notes.js).
-for (const part of [ReaderFit, View, Pages, Turning, Gestures, Words, Thumbs, Notes]) {
+for (const part of [ReaderFit, View, Pages, Turning, Gestures, Words, Thumbs, Notes, Snip, ByKey]) {
   const props = Object.getOwnPropertyDescriptors(part.prototype);
   delete props.constructor;
   Object.defineProperties(Reader.prototype, props);

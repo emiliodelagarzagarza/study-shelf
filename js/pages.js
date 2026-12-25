@@ -180,7 +180,7 @@ export class Pages {
   /** Which of its pages were kept from another time, as they'd be printed now. */
   async listKept() {
     const { visit } = this;
-    const kept = await pagestore.list(this.meta.id, this.press ? this.press.key : '', !this.press || this.meta.size / this.d.pages > 24e3);
+    const kept = await pagestore.list(this.meta.id, this.press ? this.press.key : '', !this.press || this.meta.size / this.d.pages > 24e3, this.madeOf);
     if (this.visit === visit) this.kept = kept;
     return kept;
   }
@@ -197,6 +197,7 @@ export class Pages {
       ahead,
       run: async (lane) => {
         if (this.visit !== visit || !this.doc) throw new Error('stale');
+        const file = this.madeOf;
         const t = performance.now();
         const canvas = await renderPageToCanvas(this.docs[lane] || this.doc, n, Math.round(height * aspect), height, { press: press && { ...press, perCm: height / this.d.Hp } });
         if (this.visit !== visit) throw new Error('stale');
@@ -206,7 +207,7 @@ export class Pages {
           this.heavy = true;
           this.moreHands();
           const blob = canvasToBlob(canvas, 'image/jpeg', 0.93); // (as the canvas is now: it may be let go of right after)
-          blob.then((b) => b && pagestore.put(meta.id, n, height, b, canvas.typed ? press.key : null)).then((ok) => ok && this.visit === visit && this.kept.set(n, height));
+          blob.then((b) => b && pagestore.put(meta.id, n, height, b, canvas.typed ? press.key : null, file)).then((ok) => ok && this.visit === visit && this.kept.set(n, height));
         }
         return canvas;
       },
@@ -214,7 +215,7 @@ export class Pages {
   }
 
   async keptPage(n, height) {
-    const { blob, typed } = (await pagestore.get(this.meta.id, n, height, this.press ? this.press.key : '')) || {};
+    const { blob, typed } = (await pagestore.get(this.meta.id, n, height, this.press ? this.press.key : '', this.madeOf)) || {};
     if (!blob) return null;
     try {
       const img = await createImageBitmap(blob);
@@ -239,8 +240,9 @@ export class Pages {
     this.hiring = true;
     const { visit } = this;
     try {
-      const blob = await store.getFile(this.meta.id);
-      const doc = await openPdf(await blob.arrayBuffer());
+      const bytes = await (await store.getFile(this.meta.id)).arrayBuffer();
+      if (bytes.byteLength !== this.fileSize) return; // (study: a text, and set anew meanwhile)
+      const doc = await openPdf(bytes);
       if (this.visit !== visit) return doc.destroy();
       this.docs.push(doc);
       renderQueue.lanes = 2;

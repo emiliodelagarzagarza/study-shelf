@@ -1,0 +1,221 @@
+/* Flash cards: the composer a card is made and changed in (#card-pop), the open book's list of its cards (the “Cards”
+   tab of the book's panel), the tray's button for snipping. Built from app.css's own parts (.pop .seg .chips .btn .ib
+   .switch .confirm .rows .line .quiet .none) and its colours: nothing here has a colour of its own. Linked after app.css. */
+
+/* ------------------------------------------------------------------ the composer */
+#card-pop {
+  width: 372px;
+  scroll-padding-bottom: 72px; /* (what the keyboard goes to is not left behind the foot) */
+  z-index: 36; /* (over a panel, 30, and over the review layer, 35, should a card ever be opened from it; under the toast, 40) */
+}
+.cd-side + .cd-side {
+  margin-top: 12px;
+}
+.cd-side > label {
+  display: block;
+  margin: 0 4px 5px;
+}
+#cd-front,
+#cd-back {
+  display: block;
+  width: 100%;
+  min-height: 62px;
+  max-height: 30vh;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  resize: none;
+  font: 400 17px/1.42 var(--serif);
+  color: var(--fg);
+  background: var(--fill);
+  user-select: text;
+  -webkit-user-select: text;
+}
+#cd-front:focus,
+#cd-back:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 1.5px var(--text2);
+}
+#cd-front::placeholder,
+#cd-back::placeholder {
+  color: var(--text2);
+}
+
+/* a side's picture, and under it: which side it is, copy it, take it off */
+.cd-pic {
+  margin-bottom: 6px;
+}
+.cd-pic img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 34vh;
+  margin: 0 auto;
+  border-radius: 6px;
+  box-shadow: 0 0 0 0.5px var(--fill2);
+}
+/* (a picture on both sides: each makes do with less) */
+#card-pop:has(#cd-pic-f:not([hidden])):has(#cd-pic-b:not([hidden])) .cd-pic img {
+  max-height: 20vh;
+}
+/* a picture of a page is shown as the pages are: light print on dark while “Dark pages” is on, each colour staying the
+   colour it was (the body's mark is set by ui-cards.js: cardsDark) */
+body[data-cd-dark] .cd-pic img,
+body[data-cd-dark] .cd-thumb {
+  filter: invert(1) hue-rotate(180deg);
+}
+.cd-pic p {
+  margin: 0;
+  padding: 26px 0;
+  border-radius: 6px;
+  text-align: center;
+  background: var(--fill);
+}
+.cd-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+}
+.cd-bar .seg {
+  flex: 1;
+}
+.cd-bar .seg button {
+  height: 32px;
+  font-size: 14px;
+}
+.cd-bar .ib {
+  min-width: 38px;
+  width: 38px;
+  height: 38px;
+}
+
+#cd-acts {
+  margin-top: 12px;
+}
+#cd-acts button {
+  height: 36px;
+  font-size: 15px;
+}
+#cd-acts [aria-pressed='true'] {
+  background: var(--fg);
+  color: var(--panel);
+}
+#cd-foot {
+  position: sticky; /* (in a low window the composer scrolls: its bin and its tick stay in view) */
+  bottom: -14px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -14px -14px;
+  padding: 12px 14px 14px;
+  background: var(--panel);
+}
+#cd-foot .confirm {
+  gap: 6px;
+  margin-right: auto;
+}
+#cd-foot .btn {
+  min-width: 44px;
+  padding: 0 10px;
+}
+.cd-aside {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 4px;
+}
+/* (asked whether the card may go, “Put aside” makes room) */
+#cd-foot:has([data-act='card-del-yes']:not([hidden])) .cd-aside {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ the open book's cards */
+.cd-list {
+  margin-top: 4px;
+}
+.cd-list button {
+  padding: 9px 10px;
+}
+.cd-list .w {
+  flex: 1;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font: 400 16px/1.38 var(--serif);
+  overflow-wrap: anywhere;
+}
+.cd-list .n {
+  flex: none;
+  text-align: right;
+  line-height: 1.25;
+}
+.cd-list .n small {
+  display: block;
+  font-size: 13px;
+}
+.cd-list .off .w {
+  color: var(--text2);
+}
+.cd-list .off .cd-thumb {
+  opacity: 0.45;
+}
+.cd-thumb {
+  flex: none;
+  width: 64px;
+  height: 48px;
+  border-radius: 6px;
+  object-fit: cover;
+  object-position: 50% 0;
+  background: var(--fill);
+}
+/* (a card without words is known by its picture alone: it has the room the words would have had) */
+.cd-list .cd-thumb:has(+ .w:empty) {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  object-fit: contain;
+  object-position: 0 50%;
+  background: none;
+}
+.cd-list .cd-thumb + .w:empty {
+  display: none;
+}
+.cd-hint {
+  margin: 14px 24px 0;
+  text-align: center;
+}
+
+/* ------------------------------------------------------------------ the tray's button, and narrow windows */
+/* (#rb-snip is an .ib.toggle: how it looks, pressed too, is app.css's. Where the tray is full it gives way, as the
+   sticky note's button does; the key x remains) */
+@media (max-width: 640px) {
+  #tray:has(#rb-back:not([hidden]), #rb-redo:not([hidden])) #rb-snip {
+    width: 33px;
+    min-width: 33px;
+  }
+  #tray:has(#rb-back:not([hidden])):has(#rb-redo:not([hidden])) #rb-snip {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  #tray:has(#rb-back:not([hidden]), #rb-redo:not([hidden])) #rb-snip {
+    display: none;
+  }
+}
+@media (max-width: 420px) {
+  #rb-snip {
+    display: none;
+  }
+}
+/* (with Chapters and Cards an open book's panel has seven tabs: in a window this narrow they may be less than 46 px
+   wide. css/plan.css has the same rule; it stands here too so that neither file needs the other) */
+@media (max-width: 400px) {
+  #f-rest > .seg button {
+    min-width: 0;
+  }
+}

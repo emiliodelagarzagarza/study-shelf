@@ -67,6 +67,15 @@ export const ICON = {
   lampRight: svg(`<path d="${BOOK}"/>${dot(18.4, 4.9, 2.1)}`),
   chisel: svg('<path d="M6.2 17.5 13.6 6.5h4.2L10.4 17.5z" fill="currentColor"/>'),
   round: svg('<circle cx="12" cy="12" r="5" fill="currentColor"/>'),
+  // (study) the Study panel's button; a question
+  study: svg('<path d="M2.8 9.4 12 5l9.2 4.4L12 13.8zM6.8 11.6v4.7c1.5 1.5 3.2 2.1 5.2 2.1s3.7-.6 5.2-2.1v-4.7M21.2 9.6v5"/>'),
+  ask: svg(`<path d="M8.6 8.8a3.5 3.5 0 1 1 5.2 3.1c-1.3.7-1.8 1.5-1.8 2.9"/>${dot(12, 18.6, 1.15)}`),
+  // study: the Chapters list (js/ui-plan.js): its tab, and "more" on a row
+  plan: svg('<path d="M10.6 6.4h9.6M10.6 12h9.6M10.6 17.6h9.6M3.6 6.5l1.7 1.7 3-3.4M3.6 12.1l1.7 1.7 3-3.4"/><circle cx="5.9" cy="17.6" r="1.9"/>'),
+  dots: svg(dot(5.6, 12, 1.5) + dot(12, 12, 1.5) + dot(18.4, 12, 1.5)),
+  // study: cards, and the snip that makes them
+  cards: svg('<path d="M3.6 6.2h16.8v11.6H3.6zM3.6 12h16.8M7 9.1h6M7 14.9h9"/>'), // a card: the question over the answer
+  snip: svg('<path d="M4.4 9V4.4H9M15 4.4h4.6V9M19.6 15v4.6H15M9 19.6H4.4V15"/>'), // the four corners of a box
 };
 
 /** A button (or other element) shows an icon and keeps its name: for VoiceOver, and as a mouse's tooltip. */

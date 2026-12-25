@@ -13,7 +13,9 @@
 
 import * as THREE from 'three';
 import { drawNote, noteBox } from './notes.js';
+import { drawSnip } from './study/snip.js'; // study: the box of a snip while it is drawn
 import * as store from './store.js';
+import * as prefs from './prefs.js'; // study
 
 // ------------------------------------------------------------------ inks & settings
 export const PEN_COLORS = [
@@ -82,7 +84,7 @@ class InkSettings {
   constructor() {
     this.v = structuredClone(DEFAULTS);
     try {
-      const saved = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
+      const saved = JSON.parse(prefs.get(LS_KEY) || 'null');
       if (saved) for (const t in DEFAULTS) Object.assign(this.v[t], saved[t] || {});
     } catch {
       /* private mode or corrupt — defaults */
@@ -94,11 +96,7 @@ class InkSettings {
   }
   set(tool, key, value) {
     this.v[tool][key] = value;
-    try {
-      localStorage.setItem(LS_KEY, JSON.stringify(this.v));
-    } catch {
-      /* not persisted this time */
-    }
+    prefs.set(LS_KEY, JSON.stringify(this.v));
     for (const f of this.listeners) f(tool, key, value);
   }
   reset(tool) {
@@ -453,7 +451,7 @@ export class InkLayer {
 
   setNotes(notes) {
     const was = this.notes;
-    const say = (l) => (l ? l.map((n) => `${n.id},${n.u},${n.v},${n.c},${n.t ? 1 : 0}`).join('|') : '');
+    const say = (l) => (l ? l.map((n) => `${n.id},${n.u},${n.v},${n.c},${n.t ? 1 : 0},${n.ask ? (n.answered ? 2 : 1) : 0}`).join('|') : ''); // (study) … and whether it is a question, open or answered
     this.saidNotes ||= new Map();
     const said = new Map([...notes].map(([page, l]) => [page, say(l)]));
     this.notes = notes;
@@ -495,6 +493,7 @@ export class InkLayer {
     if (o.note) drawNote(ctx, o.note, W, H);
     for (const s of o.strokes || []) drawStroke(ctx, s, W, H);
     if (o.wash) drawWash(ctx, o.wash, o.ends, W, H);
+    if (o.snip) drawSnip(ctx, o.snip, W, H); // study: the box of a snip (study/snip.js)
   }
 
   /** Several strokes at once: one thing to undo. */
@@ -766,6 +765,7 @@ function overBox(o, aspect) {
   for (const s of o.strokes || [])
     for (let i = 0; i < s.pts.length; i += 2) add({ x0: s.pts[i] - s.w, x1: s.pts[i] + s.w, y0: s.pts[i + 1] - s.w * aspect, y1: s.pts[i + 1] + s.w * aspect });
   if (o.note) add(noteBox(o.note, aspect));
+  if (o.snip) add({ ...o.snip }); // study: the box of a snip, so that only that much of the page is drawn again
   return r || { x0: 0, x1: 0, y0: 0, y1: 0 };
 }
 

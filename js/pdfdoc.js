@@ -2,11 +2,31 @@
 // (keeps memory flat on iPad), read metadata/outline, analyse cover colours.
 
 import * as pdfjsLib from '../vendor/pdfjs/pdf.min.mjs';
+import { hire } from './hire.js'; // study
 import { onRight } from './leaves.js';
 import { printing, Sheets } from './press.js';
 
 const base = new URL('../vendor/pdfjs/', import.meta.url).href;
 pdfjsLib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
+
+// study: pdf.js draws a page in steps and waits for the next frame between them. A window that is covered or put away gets no
+// frames, and an import stood still until it was seen again. So while a page is drawn, the step comes by a timer then.
+let drawing = 0;
+const atFrame = window.requestAnimationFrame.bind(window);
+window.requestAnimationFrame = (f) => {
+  if (!drawing) return atFrame(f);
+  let over = false;
+  const go = (t) => {
+    if (over) return;
+    over = true;
+    document.removeEventListener('visibilitychange', look);
+    f(t);
+  };
+  const look = () => document.hidden && setTimeout(() => go(performance.now()), 0);
+  document.addEventListener('visibilitychange', look);
+  look();
+  return atFrame(go);
+};
 
 const DOC_OPTS = {
   cMapUrl: base + 'cmaps/',
@@ -21,8 +41,23 @@ const DOC_OPTS = {
 export async function openPdf(bytes) {
   // pdf.js transfers (detaches) the buffer it is given, so hand it a copy.
   const data = bytes instanceof Uint8Array ? bytes.slice() : new Uint8Array(bytes.slice(0));
-  const task = pdfjsLib.getDocument({ data, ...DOC_OPTS });
-  return task.promise;
+  // study: over a worker that is known to have started (hire.js). By itself pdf.js waits for ever for one that does not, and
+  // after one that fails it does without for good. (That is still its way should there be none to be had at all.)
+  const hand = await hire(pdfjsLib.GlobalWorkerOptions.workerSrc).catch(() => null);
+  if (!hand) return pdfjsLib.getDocument({ data, ...DOC_OPTS }).promise;
+  const worker = new pdfjsLib.PDFWorker({ port: hand });
+  const task = pdfjsLib.getDocument({ data, worker, ...DOC_OPTS });
+  // (what is ours it does not put away: this is what doc.destroy() comes to)
+  const { destroy } = task;
+  task.destroy = () =>
+    destroy.call(task).finally(() => {
+      worker.destroy();
+      hand.terminate();
+    });
+  return task.promise.catch((err) => {
+    task.destroy().catch(() => {});
+    throw err;
+  });
 }
 
 export async function readMeta(doc, fileName) {
@@ -88,28 +123,39 @@ export function prettyFileName(name = 'Untitled') {
   );
 }
 
+// (study) So many entries of a book's outline are kept. Where it has more, the deepest are left out, and whole levels of
+// them: a list cut off after its first few hundred would be short of the book's last chapters.
+const OUTLINE_MOST = 2000;
+
 export async function readOutline(doc) {
   try {
     const outline = await doc.getOutline();
     if (!outline) return [];
-    const out = [];
-    const walk = async (items, depth) => {
+    const all = [];
+    const list = (items, depth) => {
       for (const it of items) {
-        if (out.length > 400) return;
-        let page = null;
-        try {
-          let dest = it.dest;
-          if (typeof dest === 'string') dest = await doc.getDestination(dest);
-          if (Array.isArray(dest) && dest[0]) {
-            page = typeof dest[0] === 'number' ? dest[0] + 1 : (await doc.getPageIndex(dest[0])) + 1;
-          }
-        } catch {}
-        out.push({ title: (it.title || '').trim(), page, depth });
-        if (it.items && it.items.length && depth < 3) await walk(it.items, depth + 1);
+        // (what stands under an entry without a title takes its place: else it would go under the chapter before)
+        const named = !!(it.title || '').trim();
+        if (named) all.push({ it, depth });
+        if (it.items && it.items.length && depth < 3) list(it.items, named ? depth + 1 : depth);
       }
     };
-    await walk(outline, 0);
-    return out.filter((o) => o.title);
+    list(outline, 0);
+    let deep = 3;
+    while (deep > 0 && all.filter((x) => x.depth <= deep).length > OUTLINE_MOST) deep--;
+    const out = [];
+    for (const { it, depth } of all.filter((x) => x.depth <= deep).slice(0, OUTLINE_MOST)) {
+      let page = null;
+      try {
+        let dest = it.dest;
+        if (typeof dest === 'string') dest = await doc.getDestination(dest);
+        if (Array.isArray(dest) && dest[0]) {
+          page = typeof dest[0] === 'number' ? dest[0] + 1 : (await doc.getPageIndex(dest[0])) + 1;
+        }
+      } catch {}
+      out.push({ title: it.title.trim(), page, depth });
+    }
+    return out;
   } catch {
     return [];
   }
@@ -197,8 +243,13 @@ export async function renderPageToCanvas(doc, pageNum, boxW, boxH, { background 
   ctx.save();
   ctx.translate(ox, oy);
   const draw = () => page.render({ canvasContext: ctx, viewport: vp, intent: 'display', annotationMode: pdfjsLib.AnnotationMode.ENABLE }).promise;
-  if (press) canvas.typed = await printing(doc, ctx, press, pageNum, draw);
-  else await draw();
+  drawing++;
+  try {
+    if (press) canvas.typed = await printing(doc, ctx, press, pageNum, draw);
+    else await draw();
+  } finally {
+    drawing--;
+  }
   ctx.restore();
   page.cleanup();
   if (canvas.width - vp.width >= 2) paperBeyond(canvas, ox, vp.width, true);

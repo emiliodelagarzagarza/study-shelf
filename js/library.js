@@ -11,6 +11,7 @@ import { COVER_V, analyseCover, coverCut, judgeCover } from './cover.js';
 import { noteBox, noteColor } from './notes.js';
 import { loadPdf } from './pdfcrypt.js';
 import { coverOf, isText, newChoice, printOf, saidOf, typeset } from './textbook.js';
+import { pdfNames } from './text.js'; // study: what the pages are called, before the book is first opened
 
 function newId() {
   return 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -50,16 +51,17 @@ export async function importFiles(files, existing, onProgress, { shelf = null, s
           if (byPrint.has(fp)) already.push({ meta: byPrint.get(fp), file });
           continue;
         }
-        const { meta, pdf, cover, made } = await makeBook(file, buf, fp, (x) => onProgress && onProgress(i + x - 0.5, list.length, file.name));
+        const { meta, files } = await makeBook(file, buf, fp, (x) => onProgress && onProgress(i + x - 0.5, list.length, file.name));
         Object.assign(meta, { addedAt: Date.now() + i, shelf, shelfName, section: (shelf && sectionFor && sectionFor(file)) || null, ...(order != null ? { order: order + i } : {}) });
-        await store.addBook(meta, pdf, cover, made);
+        await store.addBook(meta, files).catch(unsaved);
         known.add(fp);
         added.push(meta);
         onAdded && onAdded(meta);
         continue;
       }
       doc = await openPdf(buf);
-      const fp = `${(doc.fingerprints && doc.fingerprints[0]) || ''}:${file.size}`;
+      const size = buf.byteLength; // (study: a File that was lost since says 0, see js/idb.js)
+      const fp = `${(doc.fingerprints && doc.fingerprints[0]) || ''}:${size}`;
       if (known.has(fp)) {
         skipped.push(file.name);
         if (byPrint.has(fp)) already.push({ meta: byPrint.get(fp), file });
@@ -67,10 +69,11 @@ export async function importFiles(files, existing, onProgress, { shelf = null, s
       }
       const m = await readMeta(doc, file.name);
       const outline = await readOutline(doc);
+      const labels = await pdfNames(doc); // (study: where the PDF has names for its pages. The numbers that are only printed on them are read once it is open: words.js)
       const coverW = 1024;
       const cover = await renderPageToCanvas(doc, 1, coverW, Math.round(coverW / m.coverAspect));
       const analysis = await judgeCover(cover, doc);
-      const coverBlob = await canvasToBlob(cover, 'image/jpeg', 0.86);
+      const skin = await bytesOf(cover, 0.86);
       cover.width = cover.height = 1;
       const id = newId();
       const look = chooseLook(id, m.title, analysis);
@@ -82,13 +85,14 @@ export async function importFiles(files, existing, onProgress, { shelf = null, s
         aspect: m.aspect,
         pageW: m.pageW,
         pageH: m.pageH,
-        size: file.size,
+        size,
         fileName: file.name,
         addedAt: Date.now() + i,
         openedAt: 0,
         spread: 0,
         bookmarks: [],
-        outline: outline.slice(0, 400),
+        outline, // (study: all of it, see readOutline)
+        ...(labels ? { nums: { labels } } : {}),
         fingerprint: fp,
         look,
         coverV: COVER_V,
@@ -100,13 +104,13 @@ export async function importFiles(files, existing, onProgress, { shelf = null, s
       if (analysis.text) meta.cut = 1; // (should you want it on the outside, it is still there to read)
       else if (look.coverMode === 'image') meta.cut = await coverCut(doc).catch(() => undefined);
       if (fromFor(meta) > 1) meta.from = fromFor(meta);
-      await store.addBook(meta, new Blob([buf], { type: 'application/pdf' }), coverBlob);
+      await store.addBook(meta, () => ({ blob: new Blob([buf], { type: 'application/pdf' }), cover: jpeg(skin) })).catch(unsaved);
       known.add(fp);
       added.push(meta);
       onAdded && onAdded(meta);
     } catch (err) {
       console.error('import failed', file.name, err);
-      failed.push(file.name);
+      failed.push(err && err.name === 'PasswordException' ? `${file.name} (it asks for a password)` : err && err.unsaved ? `${file.name} (it could be read, but not saved: is the disk full?)` : file.name);
     } finally {
       if (doc) doc.destroy();
     }
@@ -116,12 +120,18 @@ export async function importFiles(files, existing, onProgress, { shelf = null, s
 
 const isPdf = (f) => /pdf/i.test(f.type) || /\.pdf$/i.test(f.name);
 
-/** A text or an EPUB becomes a book: → { meta, pdf, cover (Blobs), made (what it is kept with) }. */
+// (study: nothing is wrong with the file then, and it does not have to be looked at)
+const unsaved = (err) => {
+  throw Object.assign(new Error(`it could not be saved: ${(err && err.message) || err}`), { unsaved: true });
+};
+// (study: a cover is kept as its bytes until it is stored: store.js, addBook)
+const bytesOf = async (cover, q) => (await canvasToBlob(cover, 'image/jpeg', q)).arrayBuffer();
+const jpeg = (bytes) => new Blob([bytes], { type: 'image/jpeg' });
+
+/** A text or an EPUB becomes a book: → { meta, files (what store.addBook wants) }. */
 async function makeBook(file, buf, fingerprint, step) {
   const choice = newChoice();
-  const src = new Blob([buf], { type: /\.epub$/i.test(file.name) ? 'application/epub+zip' : 'text/plain' });
   const made = await typeset({ key: fingerprint, file: { name: file.name, bytes: buf }, choice, cover: true }, step);
-  const pdf = new Blob([made.pdf], { type: 'application/pdf' });
   const doc = await openPdf(made.pdf);
   try {
     const m = await readMeta(doc, file.name);
@@ -132,7 +142,7 @@ async function makeBook(file, buf, fingerprint, step) {
     const inner = made.rtl ? made.pages : Math.min(made.pages, made.front > 2 ? 3 : 1);
     const cover = own || (await renderPageToCanvas(doc, inner, 1024, Math.round(1024 / m.aspect)));
     const analysis = analyseCover(cover);
-    const coverBlob = await canvasToBlob(cover, 'image/jpeg', 0.88);
+    const skin = await bytesOf(cover, 0.88);
     cover.width = cover.height = 1;
     const meta = {
       id,
@@ -142,12 +152,12 @@ async function makeBook(file, buf, fingerprint, step) {
       aspect: m.aspect,
       pageW: m.pageW,
       pageH: m.pageH,
-      size: pdf.size,
+      size: made.pdf.byteLength,
       fileName: file.name,
       openedAt: 0,
       spread: 0,
       bookmarks: [],
-      outline: (await readOutline(doc)).slice(0, 400),
+      outline: await readOutline(doc), // (study: all of it)
       fingerprint,
       look: chooseLook(id, title, { ...analysis, designed: !!own }),
       coverV: COVER_V,
@@ -160,7 +170,9 @@ async function makeBook(file, buf, fingerprint, step) {
       ...(made.rtl ? { rtl: true } : {}),
     };
     meta.spread = startOf(meta);
-    return { meta, pdf, cover: coverBlob, made: { src, srcName: file.name, map: made.map } };
+    const kind = /\.epub$/i.test(file.name) ? 'application/epub+zip' : 'text/plain';
+    const files = () => ({ blob: new Blob([made.pdf], { type: 'application/pdf' }), cover: jpeg(skin), src: new Blob([buf], { type: kind }), srcName: file.name, map: made.map });
+    return { meta, files };
   } finally {
     doc.destroy();
   }
@@ -289,9 +301,8 @@ function pinNote(lib, pdf, note, boxAspect) {
 export async function exportAnnotated(meta) {
   const lib = await import('../vendor/pdf-lib/pdf-lib.esm.min.js');
   const { PDFName, ReadingDirection, rgb, BlendMode } = lib;
-  const blob = await store.getFile(meta.id);
-  if (!blob) throw new Error('The PDF file is missing.');
-  const bytes = await blob.arrayBuffer();
+  const bytes = await store.bytesOf(meta.id);
+  if (!bytes) throw new Error('The PDF file is missing.');
   const marks = await store.getMarks(meta.id);
   const d = bookDims(meta.pages, meta.aspect);
   const boxAspect = d.Wp / d.Hp;

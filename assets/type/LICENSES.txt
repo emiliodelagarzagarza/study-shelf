@@ -35,7 +35,7 @@ Drawn for Folio (tools/type/hands.py with caps.py, hand.py, kurrent.py, school.p
   roll-r, minuscule-r, kurrent-r, school-r
 
 Where words may be divided (hyph-*.txt): the pattern files of the TeX users' hyph-utf8 collection (https://github.com/hyphenation/tex-hyphen),
-unchanged, each under the free licence stated in its source there: German by the Deutschsprachige Trennmustermannschaft (MIT),
+unchanged, each under the free licence stated in its source there (LICENSES-hyphenation.txt has their notices): German by the Deutschsprachige Trennmustermannschaft (MIT),
 Greek by Dimitrios Filippou (LPPL), English by Gerard D.C. Kuiken and Dominik Wujastyk with Graham Toal, French by the
 Cahiers GUTenberg group, Italian and Latin by Claudio Beccari.
 

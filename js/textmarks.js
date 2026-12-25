@@ -4,13 +4,14 @@
 import { MARKER_COLORS, TOOL_KIND } from './ink.js';
 import { noteBox } from './notes.js';
 import { boxes, readPage } from './text.js';
-import { alongLine, markHigh } from './words.js';
+import { alongLine, markHigh, wordsUnder } from './words.js';
 
 const LETTER = /[\p{L}\p{N}]/u;
 export const followsWords = (s) => (TOOL_KIND[s.tool] || 'marker') === 'marker' && s.t != null;
 
 /** A page: its size, its words, and its lines as the typesetter noted them. */
 async function look(cache, { doc, map }, n) {
+  n = Math.min(doc.numPages, Math.max(1, n)); // (study: an older Folio could leave a book whose record says more pages than its file has)
   if (!cache.has(n)) {
     const vp = (await doc.getPage(n)).getViewport({ scale: 1 });
     const W = vp.width;
@@ -25,7 +26,7 @@ async function look(cache, { doc, map }, n) {
 }
 
 /** The columns of a page that has several, each as wide as its lines: [{ x0, x1 }]. */
-function colsOf(lines) {
+export function colsOf(lines) {
   const own = lines.filter((l) => l.b >= 0);
   const wide = own.map((l) => l.x1 - l.x0).sort((a, b) => a - b)[Math.floor(own.length * 0.7)] || 0;
   const cols = [];
@@ -37,7 +38,7 @@ function colsOf(lines) {
   }
   return cols;
 }
-const colOf = (p, l) => p.cols.find((c) => l.x0 < c.x1 - 2 && l.x1 > c.x0 + 2) || { x0: l.x0, x1: l.x1 };
+export const colOf = (p, l) => p.cols.find((c) => l.x0 < c.x1 - 2 && l.x1 > c.x0 + 2) || { x0: l.x0, x1: l.x1 };
 
 /** In a column of Chinese: the piece of it that begins above y (points), or null. */
 function pieceAt(p, L, y) {
@@ -254,6 +255,37 @@ export async function moveMarks(marks, notes, before, after) {
     stuck.push({ ...note, page: m, u: +(x / q.W).toFixed(4), v: +(y / q.H).toFixed(4) });
   }
   return { marks: out, notes: stuck };
+}
+
+/**
+ * study: the marks of a book whose record went ahead of its file (textbook.js: resetBook). As a rule they went ahead with it and
+ * lie right already; or they lie still where they lay in the old setting. What is highlighted knows its words (s.t) and tells
+ * which: on them in the new setting it stays, on them in the old one it goes along. What was drawn by hand does as the most
+ * of those do, and stays if there are none. before, after: { doc, map } → Map(page → strokes)
+ */
+export async function marksAhead(marks, before, after) {
+  const seen = { before: new Map(), after: new Map() };
+  const sides = { before, after };
+  const on = async (side, n, s) => n <= sides[side].doc.numPages && wordsUnder((await look(seen[side], sides[side], n)).t, { pts: s.pts }) === s.t;
+  const told = new Map(); // stroke → true: it has still to go along; false: it lies right; none: it does not tell
+  let more = 0; // how many more of them have still to go along than lie right
+  for (const [n, list] of marks)
+    for (const s of list) {
+      if (!followsWords(s) || !s.t) continue;
+      const [was, is] = [await on('before', n, s), await on('after', n, s)];
+      if (was === is) continue;
+      told.set(s, was);
+      more += was ? 1 : -1;
+    }
+  const out = new Map();
+  const go = new Map();
+  for (const [n, list] of marks)
+    for (const s of list) {
+      const to = told.get(s) ?? more > 0 ? go : out;
+      to.set(n, [...(to.get(n) || []), s]);
+    }
+  if (go.size) for (const [n, list] of (await moveMarks(go, [], before, after)).marks) out.set(n, [...(out.get(n) || []), ...list]);
+  return out;
 }
 
 // ------------------------------------------------------------------ a page's marks, sorted into notes

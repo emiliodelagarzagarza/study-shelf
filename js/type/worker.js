@@ -7,15 +7,12 @@ import { decodeText, noText, readTxt } from './txt.js';
 import { readEpub } from './epub.js';
 import { Book, plainOf } from './compose.js';
 import { Columns } from './columns.js';
+import { bring } from '../hire.js'; // study
 
 const dir = new URL('../../assets/type/', import.meta.url);
-async function get(name) {
-  const r = await fetch(new URL(name, dir));
-  if (!r.ok) throw new Error(`${name} is missing`);
-  return r;
-}
-const bin = async (n) => new Uint8Array(await (await get(n + '.bin')).arrayBuffer());
-const text = async (n) => (await get(n + '.txt')).text();
+const get = (name) => bring(new URL(name, dir)); // (study: hire.js)
+const bin = async (n) => new Uint8Array(await get(n + '.bin'));
+const text = async (n) => new TextDecoder().decode(await get(n + '.txt'));
 
 // ------------------------------------------------------------------ pictures (only the page can unpack them)
 const asked = new Map();
@@ -137,7 +134,8 @@ self.onmessage = ({ data }) => {
       postMessage({ id, done }, [done.pdf && done.pdf.buffer, done.cover && done.cover.bytes.buffer].filter(Boolean));
     } catch (err) {
       console.error('typesetter', err);
-      postMessage({ id, failed: (err && err.message) || String(err) });
+      postMessage({ id, failed: (err && err.message) || String(err), name: err && err.name });
     }
   });
 };
+postMessage({ here: true }); // (study: hire.js)
