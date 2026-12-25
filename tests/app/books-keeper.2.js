@@ -1,0 +1,20 @@
+// The next start: all of it is there.
+const s = app.study;
+await h.waitFor(() => s.loaded, 5000, 'the records');
+await h.sleep(500);
+const was = JSON.parse(localStorage.getItem('test.lost') || '{}');
+h.log('was', JSON.stringify(was));
+const m = app.metas.find((x) => x.fileName === 'fixture-outline.pdf');
+same('both books', app.metas.map((x) => x.fileName).sort(), ['article.pdf', 'fixture-outline.pdf']);
+same('your place and the bookmarks', [m.spread, m.bookmarks], [was.spread, was.bookmarks]);
+h.check('two bookmarks', m.bookmarks.length === 2, m.bookmarks);
+same('three cards', [...s.cards.values()].map((c) => c.front.t).sort(), ['after', 'before', 'with a picture']);
+const c = [...s.cards.values()].find((x) => x.front.t === 'with a picture');
+const pic = await s.pic(c.id, 'b');
+h.check('the picture can be read', pic && (await createImageBitmap(pic.blob)).width > 100, pic && [pic.w, pic.h]);
+const rec = s.rec(m.id);
+same('the tick and the date', [Object.keys(rec.done).length, Object.keys(rec.due).length], [1, 1]);
+const marks = await stored('folio-library', 'marks');
+h.check('the highlight', marks.some((x) => x.page === 17) && !marks.some((x) => x.page === 40), marks.map((x) => x.page));
+await read('article.pdf');
+h.check('the book added afterwards opens', reader.isOpen && reader.meta.fileName === 'article.pdf');

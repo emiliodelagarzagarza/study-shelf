@@ -1,0 +1,94 @@
+// timeout 120
+// Words, notes and snips with the keyboard alone: W, the arrows, Shift, Return.
+const m = await read('fixture-textbook.pdf', 6);
+const P = () => reader.picked;
+const text = () => reader.pickedText();
+const s0 = reader.s;
+await h.key('w');
+await h.waitFor(() => P() && shown('#picked'), 5000, 'a word to be picked up');
+const first = text();
+h.check('W picks up a word, and shows what can be done with it', first.length > 0 && !/\s/.test(first), first);
+await h.key('ArrowRight');
+const second = text();
+h.check('the right arrow goes to the next word, and turns no page', P().byKey.to === 1 && reader.s === s0, `${first} then ${second}`);
+await h.key('ArrowRight', { shift: true });
+await h.key('ArrowRight', { shift: true });
+const more = text();
+h.check('with Shift it takes more words', more.startsWith(second) && more.length > second.length, more);
+await h.key('ArrowLeft', { shift: true });
+h.check('… and fewer again', text().length < more.length && text().startsWith(second), text());
+const low = () => P().wash[P().wash.length - 1].y0;
+await h.key('ArrowDown');
+const y1 = low();
+await h.key('ArrowDown');
+const y2 = low();
+h.check('the down arrow goes to a word lower down', y2 > y1 && P().byKey.from === P().byKey.to, `${y1} then ${y2}: ${text()}`);
+await h.key('ArrowUp');
+h.check('… and up again', Math.abs(low() - y1) < 1e-6, text());
+await h.key('ArrowRight', { shift: true });
+const undo0 = reader.ink.undoStack.length;
+const page = P().page;
+await h.key('Enter');
+h.check('Return goes to the first button', document.activeElement === $('#picked button'));
+await h.key('Tab');
+h.check('Tab goes on to the highlighter', document.activeElement.dataset.mark === 'yellow');
+await h.key('Enter');
+await h.sleep(200);
+h.check('Return highlights the words', !P() && reader.ink.undoStack.length === undo0 + 1, `page ${page}`);
+await h.key('w');
+await h.waitFor(P, 3000, 'the word again');
+h.check('W comes back to where one was', P().page === page && P().byKey.to > 1, text());
+await h.key('Escape');
+h.check('Esc lets go of it, and the book stays open', !P() && reader.isOpen);
+await h.key('w');
+await h.waitFor(P, 3000, 'the word');
+await h.key(' ');
+await still();
+h.check('Space turns the page and leaves it behind', !P() && reader.s === s0 + 1, `${s0} then ${reader.s}`);
+// a card of words
+await h.key('w');
+await h.waitFor(P, 3000, 'a word');
+await h.key('Enter');
+for (let i = 0; i < 8 && document.activeElement.dataset.act !== 'card'; i++) await h.key('Tab');
+await h.key('Enter');
+await h.waitFor(() => shown('#card-pop'), 4000, 'the card');
+h.check('a card of picked words by key', shown('#card-pop'));
+await h.key('Escape');
+await h.sleep(300);
+// notes
+const n0 = (m.notes || []).length;
+for (const t of ['one', 'two']) {
+  await h.key('n');
+  await h.key('Enter');
+  await h.waitFor(() => shown('#note-pop'), 4000, 'the note');
+  await h.type(t);
+  await h.key('Escape');
+  await h.sleep(250);
+}
+const notes = (reader.meta.notes || []).slice(n0);
+h.check('N and Return stick a note on', notes.length === 2 && notes[0].t === 'one' && notes[1].t === 'two', JSON.stringify(notes));
+h.check('… a second one not on top of the first', notes.length === 2 && notes[0].page === notes[1].page && Math.abs(notes[0].v - notes[1].v) > 0.04);
+await h.key('n');
+await h.key('Enter', { shift: true });
+await h.waitFor(() => shown('#note-pop'), 4000, 'the note on the other page');
+await h.type('three');
+await h.key('Escape');
+await h.sleep(250);
+const third = reader.meta.notes[reader.meta.notes.length - 1];
+h.check('with Shift it goes on the other page', third.t === 'three' && Math.abs(third.page - notes[0].page) === 1, `${notes[0].page} and ${third.page}`);
+// a snip
+await h.key('x');
+await h.key('Enter');
+await h.waitFor(() => shown('#card-pop'), 6000, 'the card of the snip');
+h.check('X and Return take the whole page as a card', !reader.snipping);
+await h.key('Escape');
+await h.sleep(300);
+// a find
+reader.lookFor('the');
+reader.goToFind(3);
+await still();
+await h.sleep(200);
+await h.key('w');
+await h.waitFor(P, 4000, 'the find');
+h.check('W picks up the find one is at', /the/i.test(text()) && reader.search.hits[3].n === P().page, text());
+await h.snap('find');

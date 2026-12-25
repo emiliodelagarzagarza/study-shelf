@@ -1,0 +1,145 @@
+{
+  "fixture-book.txt" : {
+    "author" : "Ada Fixture",
+    "chapters" : [
+      "The Lighthouse",
+      "A Letter Arrives",
+      "Across the Water",
+      "The Locked Room",
+      "What the Tide Left",
+      "Home Again"
+    ],
+    "marker" : "bookmarkNNN in chapter NNN (bookmark001 … bookmark006)",
+    "title" : "The Keeper of Harrow Light"
+  },
+  "fixture-drop.txt" : {
+    "author" : "Ada Fixture",
+    "marker" : "dropmark001",
+    "title" : "A Leaf Let Fall"
+  },
+  "fixture-image.png" : {
+    "height" : 64,
+    "width" : 96
+  },
+  "fixture-note.md" : {
+    "headings" : [
+      "Field Notes on Tides",
+      "Spring Tides",
+      "Neap Tides"
+    ],
+    "marker" : "notemark001, notemark002"
+  },
+  "fixture-outline.pdf" : {
+    "author" : "Folio Fixtures",
+    "chapterPages" : [
+      1,
+      9,
+      17,
+      25,
+      33
+    ],
+    "marker" : "markerNNN on page NNN (marker001 … marker040)",
+    "outline" : [
+      {
+        "depth" : 0,
+        "page" : 1,
+        "title" : "1. Counting and Chance"
+      },
+      {
+        "depth" : 1,
+        "page" : 2,
+        "title" : "1.1 Permutations"
+      },
+      {
+        "depth" : 1,
+        "page" : 4,
+        "title" : "1.2 Binomial Coefficients"
+      },
+      {
+        "depth" : 1,
+        "page" : 6,
+        "title" : "1.3 Conditional Probability"
+      },
+      {
+        "depth" : 0,
+        "page" : 9,
+        "title" : "2. Random Variables"
+      },
+      {
+        "depth" : 1,
+        "page" : 11,
+        "title" : "2.1 Expectation"
+      },
+      {
+        "depth" : 1,
+        "page" : 14,
+        "title" : "2.2 Variance and Moments"
+      },
+      {
+        "depth" : 0,
+        "page" : 17,
+        "title" : "3. Limit Theorems"
+      },
+      {
+        "depth" : 1,
+        "page" : 18,
+        "title" : "3.1 The Weak Law"
+      },
+      {
+        "depth" : 1,
+        "page" : 20,
+        "title" : "3.2 The Strong Law"
+      },
+      {
+        "depth" : 1,
+        "page" : 22,
+        "title" : "3.3 The Central Limit Theorem"
+      },
+      {
+        "depth" : 0,
+        "page" : 25,
+        "title" : "4. Markov Chains"
+      },
+      {
+        "depth" : 1,
+        "page" : 27,
+        "title" : "4.1 Transition Matrices"
+      },
+      {
+        "depth" : 1,
+        "page" : 30,
+        "title" : "4.2 Stationary Distributions"
+      },
+      {
+        "depth" : 0,
+        "page" : 33,
+        "title" : "5. Brownian Motion"
+      },
+      {
+        "depth" : 1,
+        "page" : 34,
+        "title" : "5.1 Random Walks"
+      },
+      {
+        "depth" : 1,
+        "page" : 36,
+        "title" : "5.2 Scaling Limits"
+      },
+      {
+        "depth" : 1,
+        "page" : 38,
+        "title" : "5.3 The Reflection Principle"
+      }
+    ],
+    "pages" : 40,
+    "title" : "A Short Course in Probability"
+  },
+  "fixture-plain.pdf" : {
+    "marker" : "plainNNN on page NNN (plain001 … plain012)",
+    "outline" : [
+
+    ],
+    "pages" : 12,
+    "title" : "Notes Without an Outline"
+  }
+}

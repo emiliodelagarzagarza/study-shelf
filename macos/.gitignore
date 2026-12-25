@@ -1,0 +1,4 @@
+# what build.sh makes
+build.noindex/
+build/
+.DS_Store
