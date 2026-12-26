@@ -238,6 +238,11 @@ final class TestDriver: NSObject, WKScriptMessageHandlerWithReply {
                 value = given
             }
             var failed = (value["ok"] as? Bool) == false
+            if asked.by == "key" {
+                // (the page was kept busy on purpose: Command-Q does not wait for it to answer)
+                let waited = Date().timeIntervalSince(quitAskedAt) * 1000
+                if !check("quit: Command-Q ends the app also while the page is busy", waited < 4500, "\(Int(waited)) ms after the key") { failed = true }
+            }
             if asked.by == "signal" {
                 // (the page was kept busy on purpose: the app must leave when its three seconds are over, not when the page is done)
                 if !check("quit: told to stop (SIGTERM) while the page was busy, the app left when its limit ran out", ms < 4500, "\(Int(ms)) ms; the page had not answered: \(notes["flushed"] as? Bool == false)") { failed = true }
@@ -248,6 +253,8 @@ final class TestDriver: NSObject, WKScriptMessageHandlerWithReply {
         record(ok: false, value: nil, error: ["message": "the app was told to quit while the script was running", "stack": ""])
         return 1
     }
+
+    private var quitAskedAt = Date()
 
     private var pagePID: pid_t? {
         guard host.webView.responds(to: Selector(("_webProcessIdentifier"))),
@@ -474,20 +481,38 @@ final class TestDriver: NSObject, WKScriptMessageHandlerWithReply {
         case "quit":
             // The run ends here, and the app leaves as it does for a person: its window is closed (by: "close", what
             // the red button and Command-W do) or it is told to quit (by: "terminate": Quit Folio, Command-Q, the
-            // Dock), or it is told to stop from outside (by: "signal": kill, SIGTERM). Either way the page is asked
+            // Dock), or it is told to stop from outside (by: "signal": kill, SIGTERM), or as by a
+            // person: by: "key" (Command-Q through the menu bar), by: "dock" (the system's own request). AppKit ends these two
+            // in another way than a call of terminate from a script: it calls terminate once more when all is saved. Either way the page is asked
             // to save and is waited for, three seconds at most; then files still on their way to their place are
             // waited for; then the app is gone. `value` becomes the run's result, with how the leaving went.
             // { busy: ms } first keeps the page busy for that long, so that it cannot answer. { again: ms }: that long
             // after the first time it is asked for once more, as with Command-Q pressed twice.
             let asked = string("by")
-            let by = ["terminate", "signal"].contains(asked) ? asked : "close"
+            let by = ["terminate", "signal", "dock", "key"].contains(asked) ? asked : "close"
             quitAsked = (by, args["value"])
             reply(true, nil)
             let busy = number("busy") ?? 0
             let leave = { [weak self] in
+                self?.quitAskedAt = Date()
                 switch by {
                 case "terminate": NSApp.terminate(nil)
                 case "signal": kill(getpid(), SIGTERM)
+                case "dock":
+                    // the system's request to quit, as it comes from the Dock, the app switcher and at logging out
+                    let me = NSAppleEventDescriptor(processIdentifier: getpid())
+                    let ask = NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass), eventID: AEEventID(kAEQuitApplication), targetDescriptor: me, returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+                    _ = try? ask.sendEvent(options: .noReply, timeout: 5)
+                case "key":
+                    // Command-Q the way it goes for a person: the window offers it to the page, and WebKit, once the page has
+                    // left it alone, sends it on to the menu bar
+                    guard let self, let window = self.app.window else { return }
+                    self.app.quitsForReal = true
+                    window.makeFirstResponder(self.host.webView)
+                    if let q = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, characters: "q", charactersIgnoringModifiers: "q", isARepeat: false, keyCode: 12) {
+                        // (with --show the window has the keyboard: then out of the queue of events, like a press)
+                        if window.isReallyKey { NSApp.postEvent(q, atStart: false) } else if !window.performKeyEquivalent(with: q) { _ = NSApp.mainMenu?.performKeyEquivalent(with: q) }
+                    }
                 default: self?.app.window?.performClose(nil)
                 }
             }

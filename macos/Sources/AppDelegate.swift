@@ -441,7 +441,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 let status = self.driver?.appIsQuitting(savedInMilliseconds: ms, notes: self.quitNotes)
                 self.cleanUp()
                 if let status, status != 0 { exit(status) }
+                self.mayGo = true
                 NSApp.reply(toApplicationShouldTerminate: true)
+                // (all is saved. Should AppKit not end the app after all, it ends itself: one that stays can be neither used nor quit)
+                after(2) { exit(0) }
             }
         }
         return .terminateLater
@@ -460,6 +463,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
     }
 
+    /// All is saved: nothing holds the app back any more.
+    fileprivate var mayGo = false
     private var afterSaves: (() -> Void)?
 
     /// `then` once no file is on its way any more. After a moment of waiting the person is told what the wait is
@@ -500,6 +505,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     private var askedAboutSaves = false
+    /// (tests) Command-Q is to quit, not only to be noted.
+    var quitsForReal = false
     private var voiceWatch: NSKeyValueObservation?
     fileprivate func askAboutSaves() {
         guard !options.isTestMode, afterSaves != nil, savingAlert == nil, let host, let window, window.isVisible, window.attachedSheet == nil else { return }
@@ -736,7 +743,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     @objc func quitApp(_ sender: Any?) {
         chose("quit")
-        guard !options.isTestMode else { return }
+        guard !options.isTestMode || quitsForReal else { return }
         NSApp.terminate(sender)
     }
 
@@ -773,9 +780,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 /// wish to quit (Command-Q once more, the Dock) as an order to end at once and asks nobody: what was just typed would be
 /// lost, and a file would stay half written. So that wish is not passed on: the app is on its way out. Whoever does not
 /// want to wait for a file has "Quit Now" on the sheet that says so, and the wish brings that sheet back.
+/// Once all is saved AppKit itself calls this once more, to end the app (after the Dock's Quit for one, not after a
+/// call from a script): that one has to pass, or the app stays for ever, and no Command-Q ends it.
 final class FolioApp: NSApplication {
     override func terminate(_ sender: Any?) {
-        if let mine = delegate as? AppDelegate, mine.leaving { return mine.askAboutSaves() }
+        if let mine = delegate as? AppDelegate, mine.leaving, !mine.mayGo { return mine.askAboutSaves() }
         super.terminate(sender)
     }
 }

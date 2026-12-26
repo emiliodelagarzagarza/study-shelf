@@ -1597,6 +1597,16 @@ const one = {
     await h.quit(verdict(), 'signal', { busy: 9000 });
   },
 
+  /** The two ways a person quits. That the app is really gone afterwards run-selftest.sh sees: one that stays is stopped, and fails. */
+  async 'quit-key'() {
+    await check('quit: Command-Q is asked for, through the menu bar', async () => [!!app, 'the page is up']);
+    await h.quit(verdict(), 'key', { busy: 9000 });
+  },
+  async 'quit-dock'() {
+    await check('quit: the system asks the app to quit, as the Dock does', async () => [!!app, 'the page is up']);
+    await h.quit(verdict(), 'dock');
+  },
+
   /** Started with --break-offline-rule once. */
   async rule() {
     await check('offline rule: when it cannot be made, it is made once more in a new folder, and only then is the page loaded', async () => {

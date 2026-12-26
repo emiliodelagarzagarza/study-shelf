@@ -14,6 +14,7 @@
 #      app said is checked as well.
 #        storage, crashes, signal     the library's database is cut off; the page's process ends four times;
 #                                     the app is told to stop while the page is busy
+#        quit-key, quit-dock          Command-Q and the Dock's Quit: the app has to be gone, not only its window
 #        rule-once, rule-always       the rule that keeps the page off the network is made to fail: once (it
 #                                     has to be made anew before anything is loaded), always (nothing may be
 #                                     loaded: status 78)
@@ -91,7 +92,7 @@ LOCKS="$HOME/Library/Application Support/Folio/Locks"
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
 # (what an earlier run of this test left in OUT_DIR would be taken for this one's)
-for name in first again storage crashes signal rule-once rule-always quit-cancel lockdown-quit lockdown-locked slip hang swept; do
+for name in first again storage crashes signal quit-key quit-dock rule-once rule-always quit-cancel lockdown-quit lockdown-locked slip hang swept; do
   rm -rf "$OUT/$name" "$OUT/$name.log"
 done
 : > "$OUT/commands.log"
@@ -226,6 +227,9 @@ launch again 0 330 --profile "$P" --arg phase=again --test-snapshots "$OUT/again
 launch storage 0 180 --profile "$Q" --arg phase=storage
 launch crashes 0 180 --profile "$Q" --arg phase=crashes
 launch signal 0 120 --profile "$Q" --arg phase=signal
+# (the two ways a person quits. An app that stays, with its window gone, is stopped after 40 seconds and has failed)
+launch quit-key 0 40 --profile "$Q" --arg phase=quit-key
+launch quit-dock 0 40 --profile "$Q" --arg phase=quit-dock
 
 launch rule-once 0 120 --profile "$Q" --break-offline-rule once --arg phase=rule
 launch rule-always 78 60 --profile "$Q" --break-offline-rule always --arg phase=rule

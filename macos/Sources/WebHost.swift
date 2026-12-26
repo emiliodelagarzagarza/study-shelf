@@ -68,6 +68,15 @@ final class FolioWebView: WKWebView {
         super.tabletProximity(with: event)
     }
 
+    /// The keys of the menu bar that the page has no use for (shim.js: notThePages) go there at once. WebKit would ask the
+    /// page first and send them on when it has answered: a page that is busy would keep Command-Q waiting.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if event.type == .keyDown, event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command,
+           let key = event.charactersIgnoringModifiers?.lowercased(), ["q", "w", "h", "m", "r", ","].contains(key),
+           NSApp.mainMenu?.performKeyEquivalent(with: event) == true { return true }
+        return super.performKeyEquivalent(with: event)
+    }
+
     override func mouseDown(with event: NSEvent) {
         tellPen(event)
         super.mouseDown(with: event)
