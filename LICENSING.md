@@ -12,7 +12,7 @@ Under [the MIT licence](LICENSES/MIT-study-shelf.txt):
 - `css/cards.css`, `css/plan.css`, `css/review.css`, `css/study.css`
 - `README.md` and this file. Not the picture in `docs/`, which shows Folio's artwork
 
-A few functions in these files are copied or adapted from Folio. They are not under the MIT licence and belong to Folio's authors, as below:
+A few functions in these files are copied or adapted from Folio. They belong to Folio's authors, not to Study Shelf. What in them comes from ailuckly's pull requests is MIT (see the next part), the rest has no licence:
 
 - `js/study/cues.js`: `litGroups`, `joinLines` and the patterns `WIDE`, `AFTER_WIDE`, `BEFORE_WIDE`
 - `js/study/cards.js`: `flat` and the same patterns
@@ -23,9 +23,17 @@ A few functions in these files are copied or adapted from Folio. They are not un
 
 These files work together with Folio's and do nothing useful alone. Permission to use them is not permission to use Folio.
 
+## By ailuckly: MIT
+
+[ailuckly](https://github.com/ailuckly) wrote pull requests [8](https://github.com/proclus381/folio/pull/8) and [9](https://github.com/proclus381/folio/pull/9) to Folio: sticky notes and the list of bookmarks, Chinese and Japanese text, exporting encrypted PDFs, and marks that keep their place in a backup. They are not merged into Folio yet but are in this fork, as the commits 53f3b8e, efeb43d, 193a6ff and 52f6471. ailuckly [agreed to the MIT licence for them](https://github.com/proclus381/folio/issues/5#issuecomment-8079687691) on 26 December 2026.
+
+Copyright (c) 2026 ailuckly. The terms are those in [the MIT licence](LICENSES/MIT-study-shelf.txt), with this copyright line in place of the one there.
+
+This covers what those commits added or changed, not the Folio code around it in the same files.
+
 ## Folio: no licence
 
-Everything else that is not listed below, among it `index.html`, `sw.js`, the other files in `js/` and `css/`, the pictures in `assets/` and the icons. The copyright is with proclus381; with ailuckly for pull requests 8 and 9 to Folio, which are not merged into Folio yet but are in this fork; and with industrialricefarmingllc for pull requests 2 and 3, of which 2 was taken back. They have not given permission to use, change or pass it on beyond what GitHub's terms allow. Study Shelf changed some of these files; those changes are offered under the MIT licence too, as far as they can be taken by themselves. Ask Folio's authors for the rest.
+Everything else that is not listed below, among it `index.html`, `sw.js`, the other files in `js/` and `css/`, the pictures in `assets/` and the icons. The copyright is with proclus381, and with industrialricefarmingllc for pull requests 2 and 3 to Folio, of which 2 was taken back. They have not given permission to use, change or pass it on beyond what GitHub's terms allow. Study Shelf changed some of these files; those changes are offered under the MIT licence too, as far as they can be taken by themselves. Ask Folio's authors for the rest.
 
 If Folio gets a licence, this file will say so.
 
